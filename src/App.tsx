@@ -8,9 +8,17 @@ import { FactoriesPage } from '@/features/founder/FactoriesPage';
 import { HrOrganizationsPage } from '@/features/founder/HrOrganizationsPage';
 import { WorkersOverviewPage } from '@/features/founder/WorkersOverviewPage';
 import { MasterStopsPage } from '@/features/founder/MasterStopsPage';
-import { AppShell } from '@/components/layout/AppShell';
-import { Card } from '@/components/ui/Card';
-import { Building2, Clock, Home } from 'lucide-react';
+import { HrLayout } from '@/features/hr/HrLayout';
+import { HrDashboardPage } from '@/features/hr/HrDashboardPage';
+import { HrShiftsPage } from '@/features/hr/HrShiftsPage';
+import { HrShuttlesPage } from '@/features/hr/HrShuttlesPage';
+import { HrWorkersPage } from '@/features/hr/HrWorkersPage';
+import { HrSettingsPage } from '@/features/hr/HrSettingsPage';
+import { WorkerLayout } from '@/features/worker/WorkerLayout';
+import { WorkerHomePage } from '@/features/worker/WorkerHomePage';
+import { WorkerShuttlePage } from '@/features/worker/WorkerShuttlePage';
+import { WorkerChatPage } from '@/features/worker/WorkerChatPage';
+import { WorkerSettingsPage } from '@/features/worker/WorkerSettingsPage';
 
 function RoleHomeRedirect() {
   const { user, loading } = useAuth();
@@ -25,48 +33,6 @@ function RoleHomeRedirect() {
   if (user.system_role === 'super_admin') return <Navigate to="/founder-console" replace />;
   if (user.system_role === 'hr') return <Navigate to="/hr" replace />;
   return <Navigate to="/worker" replace />;
-}
-
-function Phase2Placeholder({ role }: { role: 'hr' | 'worker' }) {
-  const { user, signOut, isDemoMode } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
-
-  const title = role === 'hr' ? 'İK Operasyon Paneli' : 'Çalışan Ekranı';
-  return (
-    <AppShell
-      title="Taşeron Puantaj"
-      subtitle={title}
-      userName={user.full_name}
-      roleLabel={role === 'hr' ? 'İK Yöneticisi' : 'Yevmiyeci'}
-      navItems={[
-        {
-          to: role === 'hr' ? '/hr' : '/worker',
-          label: 'Ana Sayfa',
-          icon: <Home className="h-5 w-5" />,
-          end: true,
-        },
-      ]}
-      onSignOut={signOut}
-      isDemoMode={isDemoMode}
-    >
-      <Card>
-        <div className="flex items-start gap-3">
-          {role === 'hr' ? (
-            <Building2 className="mt-0.5 h-6 w-6 text-slate-700" />
-          ) : (
-            <Clock className="mt-0.5 h-6 w-6 text-slate-700" />
-          )}
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">{title} — Faz 2 Hazırlığı</h1>
-            <p className="mt-1 text-sm text-gray-600">
-              Faz 1 kapsamında kimlik doğrulama, veritabanı şeması, 111 durak envanteri ve Kurucu
-              Yönetim Paneli tamamlandı. Faz 2 ile {title.toLowerCase()} modülleri eklenecektir.
-            </p>
-          </div>
-        </div>
-      </Card>
-    </AppShell>
-  );
 }
 
 export function App() {
@@ -84,8 +50,21 @@ export function App() {
         <Route path="stops" element={<MasterStopsPage />} />
       </Route>
 
-      <Route path="/hr" element={<Phase2Placeholder role="hr" />} />
-      <Route path="/worker" element={<Phase2Placeholder role="worker" />} />
+      <Route path="/hr" element={<HrLayout />}>
+        <Route index element={<HrDashboardPage />} />
+        <Route path="shifts" element={<HrShiftsPage />} />
+        <Route path="shuttles" element={<HrShuttlesPage />} />
+        <Route path="workers" element={<HrWorkersPage />} />
+        <Route path="settings" element={<HrSettingsPage />} />
+      </Route>
+
+      <Route path="/worker" element={<WorkerLayout />}>
+        <Route index element={<WorkerHomePage />} />
+        <Route path="shuttle" element={<WorkerShuttlePage />} />
+        <Route path="chat" element={<WorkerChatPage />} />
+        <Route path="settings" element={<WorkerSettingsPage />} />
+      </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
