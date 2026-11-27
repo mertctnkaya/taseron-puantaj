@@ -35,3 +35,8 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Local AI & Planning Docs
+GEMINI.md
+PROJE_PLANI.md
+dar_ca_gebze_ay_rova_servis_duraklar_envanteri.md
