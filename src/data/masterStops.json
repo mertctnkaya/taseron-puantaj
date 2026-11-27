@@ -1,0 +1,2706 @@
+{
+  "generated_at": "2026-11-27T20:30:04.026Z",
+  "stops": [
+    {
+      "slug": "darica_park_avm_yanan_avm",
+      "canonical_name": "Darıca Park AVM (Yanan AVM)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fevzi Çakmak Mah., İstasyon Cd., 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJbdVObADfyhQRPNMOsQ9mf-o",
+      "aliases": [
+        "darıca avm",
+        "darica avm",
+        "darıca aveme",
+        "darica aveme",
+        "aveme",
+        "Darıca park Avm",
+        "darica park avm",
+        "Yanan aveme",
+        "yanan aveme",
+        "darıca yanan avm",
+        "darica yanan avm",
+        "darica park avm yanan avm"
+      ],
+      "unique_worker_count": 4,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Çapraz Kanıtlı): 2020'deki yangından dolayı halk arasında \"Yanan AVM\" olarak anılır. Satı Aygır & Songül Demirci hem Darıca park Avm hem Yanan aveme yazmıştır."
+    },
+    {
+      "slug": "darica_mezarlik",
+      "canonical_name": "Darıca Mezarlık",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Kazım Karabekir / Bağlarbaşı sınırı, Darıca Merkez Mezarlığı, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Darica+Mezarligi+Darica+Kocaeli",
+      "aliases": [
+        "DARICA/MEZARLIK",
+        "darica mezarlik",
+        "Darıca mezarlık",
+        "mezarlık durağı Darica",
+        "mezarlik duragi darica",
+        "mezarlık duragi",
+        "mezarlik duragi"
+      ],
+      "unique_worker_count": 4,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Mezarlık",
+      "default_corridor": null,
+      "notes": "Doğrulandı (Giriş kapısı şoför güzergâhına göre değişebilir)."
+    },
+    {
+      "slug": "darica_keresteciler_farabi_yolu",
+      "canonical_name": "Darıca Keresteciler (Farabi Yolu)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fevzi Çakmak / Kazım Karabekir Mah., Dr. Zeki Acar Cd. (Farabi Devlet Hastanesi yolu), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Farabi+Yolu+Keresteciler+Darica+Kocaeli",
+      "aliases": [
+        "DARICA/ KERESTECİLER",
+        "darica keresteciler",
+        "KERESTİCİLER",
+        "keresticiler",
+        "Farabi yolu keresteciler duragı",
+        "farabi yolu keresteciler duragi",
+        "farabi yolu keresteciler durağı",
+        "darica keresteciler farabi yolu"
+      ],
+      "unique_worker_count": 4,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Keresteciler",
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge): Gebze'deki Sağlamlar Kereste ile karıştırılmamalı."
+    },
+    {
+      "slug": "darica_cevizli_firin",
+      "canonical_name": "Darıca Cevizli Fırın",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Battal Gazi Cd. No:167, 41700 Darıca/Kocaeli (Cevizli Fırın Cafe)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJXbIG0VLfyhQR6aLcgo7JVsU",
+      "aliases": [
+        "DARICA CEVİZLİ FIRIN",
+        "darica cevizli firin",
+        "cevzili",
+        "Cevizli fırın",
+        "cevizli firin",
+        "Darıca cevizli fırın durağı",
+        "darica cevizli firin duragi",
+        "cevizi fırın durağı",
+        "cevizi firin duragi",
+        "cevizli fırın darıca",
+        "cevizli firin darica"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Çapraz Kanıtlı): Kübra Erdem çaprazıyla S6'daki cevzili birleştirildi."
+    },
+    {
+      "slug": "darica_ataturk_caddesi_saglik_ocagi",
+      "canonical_name": "Darıca Atatürk Caddesi Sağlık Ocağı",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun / Kazım Karabekir, Atatürk Cd. üzeri Aile Sağlığı Merkezi, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Ataturk+Caddesi+Saglik+Ocagi+Darica+Kocaeli",
+      "aliases": [
+        "sağlık ocağı",
+        "saglik ocagi",
+        "Darıca Atatürk caddesi sağlık ocağı",
+        "darica ataturk caddesi saglik ocagi",
+        "Atatürk cad sağlık ocağı",
+        "ataturk cad saglik ocagi",
+        "Darıca, Atatürk Caddesi sağlık Ocağı durağı",
+        "darica ataturk caddesi saglik ocagi duragi",
+        "Atatürk cad sağlıkocağı",
+        "ataturk cad saglikocagi"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Emin Değilim (Tam ASM No): Köksal Demirtaş çaprazıyla S6'daki sağlık ocağı birleştirildi."
+    },
+    {
+      "slug": "nenehatun_sefa_dugun_salonu",
+      "canonical_name": "Nenehatun Sefa Düğün Salonu",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Kazım Karabekir Mah., Battal Gazi Cd. No:18, 41700 Darıca/Kocaeli (Nenehatun sınırında)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ-WXOr9DfyhQRhAt4UlqrriA",
+      "aliases": [
+        "NENEHATUN/ SEFA DÜĞÜN SALONU",
+        "nenehatun sefa dugun salonu",
+        "Darıca nenehatun sefa düğün salonu",
+        "darica nenehatun sefa dugun salonu",
+        "darıca sefa düğün salonu",
+        "darica sefa dugun salonu"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Battal Gazi Cd. üzerindeki ana hat durağı (Sefa No:18 → Yayla No:93 → Cevizli No:167)."
+    },
+    {
+      "slug": "nenehatun_yayla_pastanesi_flormar",
+      "canonical_name": "Nenehatun Yayla Pastanesi (Flormar)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Battal Gazi Cd. No:93, 41700 Darıca/Kocaeli (Yayla Pasta & Cafe — Kapandı / Flormar yanı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ_WV6VMPfyhQRStHtGm7M78Q",
+      "aliases": [
+        "yayla",
+        "nene hatun yayla pastanesi durağı",
+        "nene hatun yayla pastanesi duragi",
+        "yayla nene hatun yayla pastanesi",
+        "Yayla pastane (Flormar",
+        "yayla pastane flormar",
+        "yayla pastanesi",
+        "nenehatun yayla pastanesi flormar"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Çapraz Kanıtlı): İşletme kapalı görünse de durak adı yaşamaya devam ediyor. Elif Ersoy & Firdevs Toprak çaprazıyla S6'daki yayla birleştirildi."
+    },
+    {
+      "slug": "nenehatun_tandir_firin",
+      "canonical_name": "Nenehatun Tandır Fırın",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Lokman Hekim Cd. No:33, 41700 Darıca/Kocaeli (Tandır Ekmek Pasta Fırını)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJPQ4KFMXfyhQReFqc_XpPBFQ",
+      "aliases": [
+        "nenehatun tandır",
+        "nenehatun tandir",
+        "Nenehatun tandır fırın",
+        "nenehatun tandir firin",
+        "Nenehatun",
+        "nenehatun"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Yasin Ölmez bir gün Nenehatun, ertesi gün nenehatun tandır yazmıştır."
+    },
+    {
+      "slug": "emek_mahallesi_cigdem_pastanesi",
+      "canonical_name": "Emek Mahallesi Çiğdem Pastanesi",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Emek Mah., Fatih Sultan Mehmet Cd. No:38, 41700 Darıca/Kocaeli (Bayramoğlu Çiğdem Pastanesi)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJsyvxsk3eyhQRXwpSRenZLLg",
+      "aliases": [
+        "DARICA /EMEK ÇİĞDEM PASTANESİ",
+        "darica emek cigdem pastanesi",
+        "EMEK / ÇİĞDEM PASTANESİ",
+        "emek cigdem pastanesi",
+        "emek mahallesi cigdem pastanesi"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "darica_go_petrol_ataturk_caddesi",
+      "canonical_name": "Darıca Go Petrol (Atatürk Caddesi)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Atatürk Cd. üzeri (GO Akaryakıt İstasyonu / Petrol Ofisi civarı), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=GO+Petrol+Ataturk+Caddesi+Darica+Kocaeli",
+      "aliases": [
+        "go petrol",
+        "Atatürk Caddesi go petrol",
+        "ataturk caddesi go petrol",
+        "Atatürk Caddesi Go petrol",
+        "DARICA / GO PETROL",
+        "darica go petrol",
+        "darica go petrol ataturk caddesi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Bölge): Yetgin Akcan çaprazıyla S6'daki go petrol birleştirildi. Marka tabelası değişmiş olabilir (güncel istasyon kontrol edilmeli)."
+    },
+    {
+      "slug": "darica_hayvanat_bahcesi",
+      "canonical_name": "Darıca Hayvanat Bahçesi",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Bayramoğlu / Piri Reis, Tuzla Cd. (Faruk Yalçın Hayvanat Bahçesi), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Faruk+Yalcin+Hayvanat+Bahcesi+Darica+Kocaeli",
+      "aliases": [
+        "hayvanat bahçesi",
+        "hayvanat bahcesi",
+        "darica hayvanat bahcesi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "darica_eski_ptt",
+      "canonical_name": "Darıca Eski PTT",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fatih Sultan Mehmet Cd. No:177 civarı (\"Eski PTT\" otobüs durağı), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Eski+PTT+Duragi+Fatih+Sultan+Mehmet+Caddesi+Darica+Kocaeli",
+      "aliases": [
+        "Darıca eski PTT karşısındaki durak",
+        "darica eski ptt karsisindaki durak",
+        "DARICA /ESKİ PTT",
+        "darica eski ptt"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "PTT",
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı: 501 otobüs hattında resmi durak adı Eski PTT olarak geçer."
+    },
+    {
+      "slug": "darica_nenehatun_itfaiye",
+      "canonical_name": "Darıca Nenehatun İtfaiye",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Darıca İtfaiye Grup Amirliği, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJK8VBjdbfyhQRO3wtAMkAbnc",
+      "aliases": [
+        "DARICA NENEHATUN İTFAİYE",
+        "darica nenehatun itfaiye",
+        "Darıca itfaiye",
+        "darica itfaiye"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "darica_istasyon_shell",
+      "canonical_name": "Darıca İstasyon Shell",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Abdi İpekçi Mah., İstasyon Cd. No:551B (Shell Darıca Girişi), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJWbCOYPLfyhQRi4O7V3QcuJs",
+      "aliases": [
+        "istasyon shell",
+        "Shell",
+        "shell",
+        "darica istasyon shell"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Shell",
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Çapraz Kanıtlı): Nazar Karademir kesin; Gülşah Topaloğlu 26.11'de Darıca avm, 27.11'de Shell yazmış (hemen yan yana)."
+    },
+    {
+      "slug": "darica_adnan_menderes_kultur_merkezi",
+      "canonical_name": "Darıca Adnan Menderes Kültür Merkezi",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fevzi Çakmak Mah., Cengiz Topel Cd. No:9, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJCRqwGe7fyhQRBvHcLJyhuMk",
+      "aliases": [
+        "Adnan Menderes kültür merkezi",
+        "adnan menderes kultur merkezi",
+        "Adnan Menderes Kültür Merkezi",
+        "darica adnan menderes kultur merkezi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Kültür Merkezi",
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "darica_mezbahane_bim",
+      "canonical_name": "Darıca Mezbahane BİM",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Bağlarbaşı Mah., Sokullu Cd. / Ahenk Sk. No:93 (Mezbahane Üstü durağı civarı), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=BIM+Baglarbasi+Sokullu+Caddesi+Mezbahane+Darica+Kocaeli",
+      "aliases": [
+        "MEZBANE BİM",
+        "mezbane bim",
+        "darica mezbahane bim"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge): 506/420 hatlarında Mezbahane / Mezbahane Üstü Darıca Bağlarbaşı'ndadır."
+    },
+    {
+      "slug": "darica_tuzla_caddesi_petek_firin_pastanesi",
+      "canonical_name": "Darıca Tuzla Caddesi Petek Fırın / Pastanesi",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Tuzla Cd. No:230, 41700 Darıca/Kocaeli (Petek Fırın)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJqz8f7NPfyhQRtEICBNnaFik",
+      "aliases": [
+        "petek pastanesi",
+        "tuzla caddesi petek fırın",
+        "tuzla caddesi petek firin",
+        "petek fırın",
+        "petek firin",
+        "darica tuzla caddesi petek firin pastanesi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Petek Fırın",
+      "default_corridor": null,
+      "notes": "Doğrulandı (Hamza Derbas): Hamza Derbas tuzla caddesi petek fırın yazmış (Nenehatun Tuzla Cd. No:230). Not: Sadece petek fırın yazan Leyla Erdemir için Gebze Hacıhalil'deki Petek Fırın Cafe ihtimali de vardır (Emin Değilim)."
+    },
+    {
+      "slug": "darica_istasyon_yanan_avm_karsisi_buyuk_hakmar",
+      "canonical_name": "Darıca İstasyon Yanan AVM Karşısı Büyük Hakmar",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fevzi Çakmak / İstasyon Cd., Darıca Park AVM (Yanan AVM) karşısı, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Hakmar+Istasyon+Caddesi+Darica+Kocaeli",
+      "aliases": [
+        "DARICA İSTASYON Yanan AVM KARŞISI BÜYÜK HAKMAR",
+        "darica istasyon yanan avm karsisi buyuk hakmar"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı (Bölge): Karşı şerit/işletme referansı olduğu için Yanan AVM'den ayrı tutuldu."
+    },
+    {
+      "slug": "darica_marmaray",
+      "canonical_name": "Darıca Marmaray",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "İstasyon / Abdi İpekçi sınırı, Marmaray Darıca İstasyonu, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Marmaray+Darica+Istasyonu+Kocaeli",
+      "aliases": [
+        "darıca marmaray",
+        "darica marmaray"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "bayramoglu_salman_et",
+      "canonical_name": "Bayramoğlu Salman Et",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Emek Mah., Fatih Sultan Mehmet Cd. No:17, 41700 Darıca/Kocaeli (Salman Et Kasap & Izgara)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJi-ccr03eyhQR6vZpUqzl4bU",
+      "aliases": [
+        "salman et",
+        "BAYRAMOĞLU SALMAN ET",
+        "bayramoglu salman et"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Mertcan Çetinkaya'nın S7 ve S9 kayıtları birleştirildi."
+    },
+    {
+      "slug": "emek_mah_denizyildizlari_ilkogretim_okulu",
+      "canonical_name": "Emek Mah. Denizyıldızları İlköğretim Okulu",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Emek Mah., Fatih Sultan Mehmet Cd. civarı, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Denizyildizlari+Okulu+Emek+Darica+Kocaeli",
+      "aliases": [
+        "Emek Mahallesi Denizyıldızları İlköğretim okulu",
+        "emek mahallesi denizyildizlari ilkogretim okulu",
+        "Denizyıldızları İlköğretim Okulu",
+        "denizyildizlari ilkogretim okulu",
+        "emek mah denizyildizlari ilkogretim okulu"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge)"
+    },
+    {
+      "slug": "darica_asik_veysel_cad_bim_market",
+      "canonical_name": "Darıca Aşık Veysel Cad. BİM Market",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Fevzi Çakmak / Kazım Karabekir, Aşık Veysel Cd., 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Asik+Veysel+Caddesi+BIM+Darica+Kocaeli",
+      "aliases": [
+        "DARICA AŞIK VEYSEL CAD. BİM MARKET",
+        "darica asik veysel cad bim market"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim (Şube No): Cadde üzerinde birden fazla BİM şubesi olabilir."
+    },
+    {
+      "slug": "darica_istasyon_adnan_menderes_bicir_giyim",
+      "canonical_name": "Darıca İstasyon Adnan Menderes Bıcır Giyim",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "İstasyon Cd. / Adnan Menderes Cd. civarı, Darıca/Kocaeli (Haritada Bıcır Bebe & Çocuk Dünyası: İstasyon Cd. 470/A)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Bicir+Giyim+Istasyon+Caddesi+Darica+Kocaeli",
+      "aliases": [
+        "İSTASYON ADNAN MENDERES BICIR GİYİM ÖNÜNDEN ALINACAK",
+        "istasyon adnan menderes bicir giyim onunden alinacak",
+        "darica istasyon adnan menderes bicir giyim"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Emin Değilim (Tam Kapı No): Yerel mağaza, S1'de Aşık Veysel BİM (06:45) ile Yanan AVM (06:50) arasında."
+    },
+    {
+      "slug": "darica_osmangazi_2_merkez_taksi_duragi",
+      "canonical_name": "Darıca Osmangazi 2. Merkez Taksi Durağı",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Osmangazi Mah., Aşıroğlu Cd. No:130 D:1, 41700 Darıca/Kocaeli (Osmangazi Merkez Taksi)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJb-98-srfyhQRcLJ9Z5RRF9g",
+      "aliases": [
+        "OSMANGAZİ/ 2. MERKEZ TAKSİ DURAĞI",
+        "osmangazi 2 merkez taksi duragi",
+        "darica osmangazi 2 merkez taksi duragi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Yakın Eşleşme): \"2. Merkez\" alt durağı haritada Merkez Taksi ile aynı akstadır."
+    },
+    {
+      "slug": "darica_osmangazi_isiklari",
+      "canonical_name": "Darıca Osmangazi Işıkları",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Osmangazi Mah., Aşıroğlu Cd. trafik ışıkları kavşağı, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Osmangazi+Asiroglu+Caddesi+Darica+Kocaeli",
+      "aliases": [
+        "Darıca Osmangazi ışıkları",
+        "darica osmangazi isiklari"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Kavşak)"
+    },
+    {
+      "slug": "darica_bolular_cd_cevre_kuruyemis",
+      "canonical_name": "Darıca Bolular Cd. Çevre Kuruyemiş",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Kazım Karabekir Mah., Battal Gazi Cd. No:192, 41700 Darıca/Kocaeli (Çevre Kuruyemiş)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJO7YHb-vfyhQRH30_w55C1mY",
+      "aliases": [
+        "Darıca bolular cd cevrekuruyemis",
+        "darica bolular cd cevrekuruyemis",
+        "darica bolular cd cevre kuruyemis"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Halk arasında eski/yan cadde adıyla (Bolular Cd.) anılıyor; güncel adres Battal Gazi Cd. No:192."
+    },
+    {
+      "slug": "darica_saat_kulesi",
+      "canonical_name": "Darıca Saat Kulesi",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Osmangazi Mah., Taner Sk. – Kuştepe Sk. kesişimi (Saat Kulesi) / Darıca Merkez, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJRWb4ClffyhQRZQa0egGGivw",
+      "aliases": [
+        "SAAT KULESİ DARICA",
+        "saat kulesi darica",
+        "darica saat kulesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge): Osmangazi Saat Kulesi veya Darıca Merkez Meydan Saat Kulesi olabilir (Emin Değilim)."
+    },
+    {
+      "slug": "darica_cinar_durak",
+      "canonical_name": "Darıca Çınar Durak",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Darıca Merkez / Çınaraltı civarı, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Cinar+Durak+Darica+Kocaeli",
+      "aliases": [
+        "Çınar durak darıca",
+        "cinar durak darica",
+        "darica cinar durak"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Çınar",
+      "default_corridor": null,
+      "notes": "Emin Değilim: Çayırova Özgürlük'teki Çınar Market ile karıştırılmamalı."
+    },
+    {
+      "slug": "darica_aslanturk_koleji_onu",
+      "canonical_name": "Darıca Aslantürk Koleji Önü",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Osmangazi Mah., Fatih Cd. No:157, 41700 Darıca/Kocaeli (Eski Aslantürk Koleji — Yeni adı: Özel Tuğba Öztürk Koleji)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJi5NkZ_Ea8KoR6Eagppj9Wvk",
+      "aliases": [
+        "Atatürk caddesi aslantürk koleji önü",
+        "ataturk caddesi aslanturk koleji onu",
+        "darica aslanturk koleji onu"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Adı Değişmiş): Aslantürk Koleji kalıcı olarak kapandı, yerine Özel Tuğba Öztürk Koleji açıldı; eski adıyla durak olarak kullanılıyor."
+    },
+    {
+      "slug": "durak_bufe_darica_hatti",
+      "canonical_name": "Durak Büfe (Darıca Hattı)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Nenehatun Mah., Battal Gazi Cd. No:151, 41700 Darıca/Kocaeli (DURAK BÜFE)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJMaQbhfHfyhQRw2acxyX81Ic",
+      "aliases": [
+        "durak büfe",
+        "durak bufe",
+        "Durak Büfe",
+        "durak bufe darica hatti"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Shell",
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Güzergâh İpuçlu): S6'da beşevler (08:50) → durak büfe (09:00) → istasyon shell (09:00) hattında; Çayırova Özgürlük'teki Durak Büfe ile karıştırılmamalı."
+    },
+    {
+      "slug": "darica_kastel_castel",
+      "canonical_name": "Darıca Kastel / Castel",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Bayramoğlu Mah., Kastel Tatil Köyü, 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJKejLGhneyhQRFNQAWPEvWUw",
+      "aliases": [
+        "Kastel",
+        "kastel",
+        "castel",
+        "darica kastel castel"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Bayramoğlu girişinde çok bilinen site/tatil köyü durağı."
+    },
+    {
+      "slug": "darica_ozturk_firin",
+      "canonical_name": "Darıca Öztürk Fırın",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Kazım Karabekir Mah., Rauf Orbay Cd. No:66, 41700 Darıca/Kocaeli (Öztürk Ekmek Fırını)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ_3o2c93fyhQRxKHc_xq0bHc",
+      "aliases": [
+        "Öztürk fırın",
+        "ozturk firin",
+        "darica ozturk firin"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Ebubekir Tan tarafından S7'de yazıldı; S6'daki ozçelik ile birleştirilmedi."
+    },
+    {
+      "slug": "ozcelik_darica_hatti",
+      "canonical_name": "Ozçelik (Darıca Hattı)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Darıca AVM – Sağlık Ocağı arası güzergâh (09:00), 41700 Darıca/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Ozcelik+Darica+Kocaeli",
+      "aliases": [
+        "ozçelik",
+        "ozcelik",
+        "ozcelik darica hatti"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Emin Değilim: Ebubekir Tan için S6'da yazılmış; Öztürk fırın ile birleştirilmedi."
+    },
+    {
+      "slug": "darica_gebze_siniri_besevler_tunelustu_taksi",
+      "canonical_name": "Darıca / Gebze Sınırı — Beşevler (Tünelüstü Taksi)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Barış Mah., Dr. Zeki Acar Cd. No:56, 41400 Gebze/Kocaeli (Beşevler Taksi — Gebze/Darıca sınırı, Darıca servisi başlangıcı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJG76vBGYgyxQR90pcoW_RfJs",
+      "aliases": [
+        "beşevler",
+        "besevler",
+        "Beşevler",
+        "Beşevler tünelüstü taksi",
+        "besevler tunelustu taksi",
+        "darica gebze siniri besevler tunelustu taksi"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 1 – Darıca Ana Ekseni",
+      "notes": "Doğrulandı (Sınır Noktası): İdari olarak Gebze Barış Mah. sınırında ama S6'da Darıca aracının (41 P 5993, 08:50) ilk durağı ve S7'de yönetici Beşevler darıcayü diye belirtmiş. Ennur Usta çaprazıyla birleştirildi."
+    },
+    {
+      "slug": "gebze_gamze_kuruyemis",
+      "canonical_name": "Gebze Gamze Kuruyemiş",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Mustafapaşa Mah., Şht. Yılmaz Argon Cd. No:72, 41400 Gebze/Kocaeli (Gamze Kuruyemiş Gıda)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJXZgbeIYgyxQRfeDbFPn-fas",
+      "aliases": [
+        "GEBZE GAMZE KURUYEMİŞ",
+        "gebze gamze kuruyemis",
+        "gamze kuruyemiş",
+        "gamze kuruyemis",
+        "Gamze kuruyemis",
+        "GEBZE / GAMZE KURUYEMİŞ",
+        "GEBZE /GAMZE KURUYEMİŞ",
+        "Gamze kuru yemiş",
+        "gamze kuru yemis"
+      ],
+      "unique_worker_count": 13,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
+      "notes": "Doğrulandı (Ana Hub): En yoğun 2. durak (459+ yorumlu ana referans noktası)."
+    },
+    {
+      "slug": "gebze_esref_bitlis_parki_ve_a101",
+      "canonical_name": "Gebze Eşref Bitlis Parkı (ve A101)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "İnönü / Gaziler Mah. sınırı, İbrahim Ağa Cd. (Eşref Bitlis Parkı ve karşısı A101), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJmUVlfr0gyxQRLLN8EwP2Z9E",
+      "aliases": [
+        "eşref bitlis",
+        "esref bitlis",
+        "GEBZE / EŞREF BİTLİS PARKI",
+        "gebze esref bitlis parki",
+        "GEBZE /EŞREF BİTLİS",
+        "gebze esref bitlis",
+        "eşref bıtlıs a101",
+        "esref bitlis a101",
+        "eşref Bitlis parkı 101 gaziler mahallesi Gebze",
+        "esref bitlis parki 101 gaziler mahallesi gebze",
+        "gazi mahallesi eşref Bitlis parkı",
+        "gazi mahallesi esref bitlis parki",
+        "gaziler mahallesi eşref bitlis parkı",
+        "gaziler mahallesi esref bitlis parki",
+        "gebze esref bitlis parki ve a101"
+      ],
+      "unique_worker_count": 8,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı (Ana Hub): Park İnönü/Gaziler sınırındadır; çalışanlar çoğunlukla Gaziler Mah. diye yazar."
+    },
+    {
+      "slug": "gebze_macka_market",
+      "canonical_name": "Gebze Maçka Market",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Mustafapaşa Mah., Şht. Yılmaz Argon Cd., 41400 Gebze/Kocaeli (Maçka Market — Kalıcı olarak kapandı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJN_3MPH4gyxQRt72kdLaHjbQ",
+      "aliases": [
+        "GEBZE /MAÇKA MARKET",
+        "gebze macka market",
+        "Maçka market",
+        "macka market",
+        "Gebze maçka market",
+        "Gebze, Maçka Market"
+      ],
+      "unique_worker_count": 8,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Kapalı İşletme / Aktif Durak): 6 isimli + 2 isimsiz numara. Haritada kalıcı kapalı görünse de Şht. Yılmaz Argon Cd. üzerindeki en popüler servis durağıdır. (Not: Çayırova Yeni Mah.'de ayrıca Maçka Gıda vardır.)"
+    },
+    {
+      "slug": "gebze_ucel_firin",
+      "canonical_name": "Gebze Üçel Fırın",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Gaziler Mah., Issıkgöl Cd., 41400 Gebze/Kocaeli (Üçel Ekmek — 24 Saat Açık)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ-ay-qJ4gyxQRmdFzStvipfk",
+      "aliases": [
+        "GEBZE /ÜÇEL FIRIN",
+        "gebze ucel firin",
+        "GEBZE ÜÇEL FIRIN"
+      ],
+      "unique_worker_count": 6,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Ana Şube): Mustafapaşa (Muammer Aksoy Cd. No:16) ve Mimar Sinan (38. Sk. No:8/A) şubeleri de mevcuttur; en büyük merkez durak Gaziler Issıkgöl şubesidir."
+    },
+    {
+      "slug": "gebze_nilufer_eczanesi",
+      "canonical_name": "Gebze Nilüfer Eczanesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Mustafapaşa / Mevlana Mah., Bahardere Cd. No:1 (Sağlık Ocağı Karşısı), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJn4Pzi5ogyxQR2VeVtDI6ctc",
+      "aliases": [
+        "NÜLİFER ECZANESİ",
+        "nulifer eczanesi",
+        "Nilüfer Eczanesi",
+        "nilufer eczanesi",
+        "NİLİFER ECZANESİ",
+        "nilifer eczanesi",
+        "gebze Nilüfer eczane",
+        "gebze nilufer eczane",
+        "Gebze nilüfer eczanesi",
+        "gebze nilufer eczanesi"
+      ],
+      "unique_worker_count": 6,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "beylikbagi_kadir_bakkal",
+      "canonical_name": "Beylikbağı Kadir Bakkal",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Yavuz Selim Mah., Ankara Cd. No:139, 41400 Gebze/Kocaeli (Kadir Bakkal)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJVbU6qw3fyhQRh2yTxv2zg3U",
+      "aliases": [
+        "kadir bakkal",
+        "Kadir bakkal",
+        "BEYLİKBAĞI/ KADİR BAKKAL",
+        "beylikbagi kadir bakkal",
+        "KADİR BAKKAL"
+      ],
+      "unique_worker_count": 5,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: 4 isimli + 1 isimsiz numara. Beylikbağı hattının ana duraklarından."
+    },
+    {
+      "slug": "gebze_kosklucesme_parki",
+      "canonical_name": "Gebze Köşklüçeşme Parkı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Köşklü Çeşme Mah., Yeni Bağdat Cd. No:399 D:1, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJh0fbIoHfyhQRlZYJWeg1Rvw",
+      "aliases": [
+        "GEBZE KÖŞKLÜÇEŞME PARKI",
+        "gebze kosklucesme parki",
+        "köşklü çeşme parkı",
+        "kosklu cesme parki",
+        "Köşklü Çeşme parkı",
+        "KÖŞKLÜÇEŞME /PARKI",
+        "kosklucesme parki",
+        "Köşklü Çeşme Parkı"
+      ],
+      "unique_worker_count": 4,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_develi_duragi_donerci_celal_usta",
+      "canonical_name": "Gebze Develi Durağı / Dönerci Celal Usta",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Osman Yılmaz Mah., No:70 (Develi Durağı mevkii), 41400 Gebze/Kocaeli (Dönerci Celal Usta Gebze)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJzTyloHggyxQRCHphTnSu_nE",
+      "aliases": [
+        "Dönerci Celal Usta durağım",
+        "donerci celal usta duragim",
+        "Dönerci Celal Usta",
+        "donerci celal usta",
+        "Develi durağı celal usta",
+        "develi duragi celal usta",
+        "develi celal usta",
+        "celal usta",
+        "Celal usta durağı",
+        "celal usta duragi",
+        "gebze develi duragi donerci celal usta"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Emine Sunar & Derya Çelik iki ifadeyi birlikte kullanmış."
+    },
+    {
+      "slug": "beylikbagi_sari_cami",
+      "canonical_name": "Beylikbağı Sarı Cami",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Beylikbağı Mah., Yaşar Doğu Cd. No:115, 41400 Gebze/Kocaeli (Beylikbağı Sarı Cami)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJUSlN3qDfyhQRcmILMvbI0ZE",
+      "aliases": [
+        "SARI CAMİ",
+        "sari cami",
+        "Beylikbağı sarı cami",
+        "beylikbagi sari cami",
+        "Gebze Beylikbağı sarı cami",
+        "gebze beylikbagi sari cami",
+        "sarı cami",
+        "sarıcami",
+        "saricami",
+        "SARİ CAMİİ",
+        "sari camii"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Mustafa Suna'nın önceki beylikbagi mesajı çaprazla birleştirildi."
+    },
+    {
+      "slug": "beylikbagi_yildiz_cami",
+      "canonical_name": "Beylikbağı Yıldız Cami",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Mimar Sinan Mah., Mimar Sinan Cd. No:110, 41400 Gebze/Kocaeli (Yıldız Cami)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ6a5hHA7fyhQRxeQ07YtYYWY",
+      "aliases": [
+        "yıldız cami",
+        "yildiz cami",
+        "yıldız camii",
+        "yildiz camii",
+        "Yıldız camii",
+        "YILDIZ CAMİİ BEYLİKBAGI",
+        "yildiz camii beylikbagi",
+        "beylikbagi yildiz cami"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: S3'te kadir bakkal (09:00) → yıldız cami (09:10) → mahsuni (09:10)."
+    },
+    {
+      "slug": "beylikbagi_ahmet_pembegullu_kultur_merkezi",
+      "canonical_name": "Beylikbağı Ahmet Pembegüllü Kültür Merkezi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Hürriyet Mah., Yaşar Doğu Cd. No:8 (ve No:2 Düğün Salonu), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJlaqaD5zfyhQRuvBFGii9Blc",
+      "aliases": [
+        "Ahmetpembegüllü kültür merkezi",
+        "ahmetpembegullu kultur merkezi",
+        "BEYLİKBAGI AHMET PEMBEGÜLLÜ",
+        "beylikbagi ahmet pembegullu",
+        "Ahmet pembegüllü kültür merkezi Beylikbağı",
+        "ahmet pembegullu kultur merkezi beylikbagi",
+        "beylikbagi ahmet pembegullu kultur merkezi"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Kültür Merkezi",
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_arapcesme_hertat",
+      "canonical_name": "Gebze Arapçeşme Hertat",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Arapçeşme Mah., Kavak Cd., 41400 Gebze/Kocaeli (Hertat)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJy8q1p8MgyxQRAPc6ATlpbV4",
+      "aliases": [
+        "Arapçeşme Hertat",
+        "arapcesme hertat",
+        "Arap çeşme hertat",
+        "arap cesme hertat",
+        "arapçeşme hertat",
+        "gebze arapcesme hertat"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "beylikbagi_osmanaga_parki",
+      "canonical_name": "Beylikbağı Osmanağa Parkı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Ulus Mah., Topal Osman Ağa Cd. No:33, 41400 Gebze/Kocaeli (OSMAN AĞA PARKI)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJQbkk11jfyhQRk4A1NevnPXM",
+      "aliases": [
+        "osman ağa parkı",
+        "osman aga parki",
+        "Osman Ağa park",
+        "osman aga park",
+        "Osmanağa parkı",
+        "osmanaga parki",
+        "beylikbagi osmanaga parki"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: S3'te yıldız bakkal (08:45) → osman ağa parkı (08:50) → eyüp cami (09:00)."
+    },
+    {
+      "slug": "beylikbagi_eyup_cami",
+      "canonical_name": "Beylikbağı Eyüp Cami",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Ulus Mah., 2141/1. Sk. No:25, 41400 Gebze/Kocaeli (Eyüp Cami)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJjTUzkHPfyhQRztu7GXlfyv0",
+      "aliases": [
+        "eyüp cami beylikbağı",
+        "eyup cami beylikbagi",
+        "Eyüp cami",
+        "eyup cami",
+        "beylikbagi eyup cami"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "adem_yavuz_kapali_pazar_atm_trafo",
+      "canonical_name": "Adem Yavuz Kapalı Pazar (ATM / Trafo)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Adem Yavuz Mah., Yavuz Sultan Selim Cd. No:32, 41400 Gebze/Kocaeli (Adem Yavuz Kapalı Pazar Yeri)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJKyLsyI_fyhQRPK8uFcJU_IA",
+      "aliases": [
+        "adem yavuz kapalı Pazar",
+        "adem yavuz kapali pazar",
+        "Ademyavuz kapalı pazar",
+        "ademyavuz kapali pazar",
+        "Adem yavuz kapali pazar atm karsısı",
+        "adem yavuz kapali pazar atm karsisi",
+        "adem Yavuz kapalı pazar trafo",
+        "adem yavuz kapali pazar trafo",
+        "Adem Yavuz kapali pazar atm",
+        "adem yavuz kapali pazar atm",
+        "adem yavuz kapaLl pazar ATM",
+        "adem yavuz kapall pazar atm",
+        "adem yavuz kapali pazar atm trafo"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Çınar",
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: Selami Çınar 17.06'da yanındaki 1 kişi (Abdullah) için de teyit vermiştir (+1 ek yolcu)."
+    },
+    {
+      "slug": "gebze_zehra_market",
+      "canonical_name": "Gebze Zehra Market",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Yavuz Selim Mah., Selimpaşa Cd. No:147, 41420 Gebze/Kocaeli (ZEHRA MARKET 2 - YAVUZ SELİM)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ12wUuAvfyhQRIdFLOVTyV70",
+      "aliases": [
+        "zehra market",
+        "Zehra market",
+        "gebze zehra market"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Çınar",
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te emkay (09:20) → zehra market (09:20) → çınar market (09:20) → adem yavuz kapalı Pazar (09:30)."
+    },
+    {
+      "slug": "gebze_ticaret_odasi",
+      "canonical_name": "Gebze Ticaret Odası",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Güzeller Mah., Kavak Cd. No:3 (Gebze Ticaret Odası - GTO), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Ticaret+Odasi+Guzeller+Gebze+Kocaeli",
+      "aliases": [
+        "TİCARET ODASI",
+        "ticaret odasi",
+        "gebze ticaret odasi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_belediye",
+      "canonical_name": "Gebze Belediye",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Güzeller Mah., Bahar Cd. (Yeni Hizmet Binası) / Hacıhalil Mah. (Eski Meydan), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Belediyesi+Gebze+Kocaeli",
+      "aliases": [
+        "Gebze belediye",
+        "gebze belediye"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim (Hangi Bina): Yeni hizmet binası mı eski meydan binası mı güzergâha göre değişir."
+    },
+    {
+      "slug": "gebze_kavak_eczanesi",
+      "canonical_name": "Gebze Kavak Eczanesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Arapçeşme Mah., Kavak Cd. No:65/A, 41400 Gebze/Kocaeli (KAVAK ECZANESİ)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJfbIAbb8hyxQR9BFauVqFJ60",
+      "aliases": [
+        "kavak",
+        "Kavak eczanesi",
+        "kavak eczanesi",
+        "gebze kavak eczanesi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı (Çapraz Kanıtlı): S4 (kavak) + S7 (Kavak eczanesi) çaprazıyla birleştirildi."
+    },
+    {
+      "slug": "gebze_darica_siniri_avsar_oto",
+      "canonical_name": "Gebze / Darıca Sınırı — Avşar Oto",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "İstasyon Mah. No:592, 41400 Gebze/Kocaeli (Avşar Otomotiv — Darıca/Gebze sınırında)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJhew0JorfyhQRfMCtQbGB5BQ",
+      "aliases": [
+        "DARICA /AVŞAR OTO",
+        "darica avsar oto",
+        "gebze darica siniri avsar oto"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Listede DARICA /AVŞAR OTO yazılmış; haritada İstasyon Mah. (Gebze/Darıca sınırı) adresindedir."
+    },
+    {
+      "slug": "kirazpinar_emlak_konutlari_2_etap_5800_ada",
+      "canonical_name": "Kirazpınar Emlak Konutları 2. Etap 5800 Ada",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Kirazpınar Mah., Emlak Konutları 2. Etap, 5800 Ada, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Kirazpinar+Emlak+Konutlari+2+Etap+Gebze+Kocaeli",
+      "aliases": [
+        "KİRAZPINAR EMLAK KONUTLARI 2. ETAP 5800 ADA",
+        "kirazpinar emlak konutlari 2 etap 5800 ada"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "kirazpinar_sec_market",
+      "canonical_name": "Kirazpınar Seç Market",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Kirazpınar Mah., 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Kirazpinar+Sec+Market+Gebze+Kocaeli",
+      "aliases": [
+        "KİRAZPINAR SEÇ MARKET",
+        "kirazpinar sec market"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Emin Değilim (Tam Sokak)"
+    },
+    {
+      "slug": "kirazpinar_yeni_toki_kamyon_garajina_varmadan",
+      "canonical_name": "Kirazpınar Yeni TOKİ (Kamyon Garajına Varmadan)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Kirazpınar Mah., Yeni TOKİ Konutları / Kamyon Garajı yolu üzeri, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Kirazpinar+TOKI+Kamyon+Garaji+Gebze+Kocaeli",
+      "aliases": [
+        "KİRAZPINAR YENİ TOKİ KAMYON GARAJINA VARMADAN",
+        "kirazpinar yeni toki kamyon garajina varmadan"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "TOKİ",
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı (Bölge)"
+    },
+    {
+      "slug": "kirazpinar_kent_konut_karsisi",
+      "canonical_name": "Kirazpınar Kent Konut Karşısı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Kirazpınar Mah., Kent Konut Yıldız Konutları karşısı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Kirazpinar+Kent+Konut+Gebze+Kocaeli",
+      "aliases": [
+        "KİRAZPINAR KENT KONUT KARŞISI",
+        "kirazpinar kent konut karsisi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı (Bölge)"
+    },
+    {
+      "slug": "gebze_millet_bahcesi_cetin_cetinkaya_market_sultan_orhan",
+      "canonical_name": "Gebze Millet Bahçesi Çetin / Çetinkaya Market (Sultan Orhan)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Sultan Orhan Mah., Yeni Bağdat Cd. No:496/A, 41400 Gebze/Kocaeli (Çetinkaya Market Sultan Orhan)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJK2lPcf8hyxQR-Er1J2lBJ1c",
+      "aliases": [
+        "GEBZE MİLLİYET BAHÇESİ. ÇETİN MARKET SULTAN ORHAN",
+        "gebze milliyet bahcesi cetin market sultan orhan",
+        "gebze millet bahcesi cetin cetinkaya market sultan orhan"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Yazım Düzeltmesi): Orijinalde MİLLİYET ve ÇETİN yazılmış; gerçek adı Çetinkaya Market Sultan Orhan olma ihtimali çok yüksek (Emin Değilim)."
+    },
+    {
+      "slug": "gebze_millet_bahcesi_asagi_kackar",
+      "canonical_name": "Gebze Millet Bahçesi Aşağı Kaçkar",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Sultan Orhan Mah., 1172. Sk. No:1, 41400 Gebze/Kocaeli (Kaçkar Ekmek Fırını — Millet Bahçesi altı)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Kackar+Ekmek+Firini+Sultan+Orhan+Gebze+Kocaeli",
+      "aliases": [
+        "Millet Bahcesi aşağı Kaçkar",
+        "millet bahcesi asagi kackar",
+        "gebze millet bahcesi asagi kackar"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_istasyon_saglamlar_kereste",
+      "canonical_name": "Gebze İstasyon Sağlamlar Kereste",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "İstasyon Mah., İstasyon Cd., 41400 Gebze/Kocaeli (Sağlamlar Kereste)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJia06u4vfyhQRu0YGPKcPh6k",
+      "aliases": [
+        "GEBZE İSTASYON SAĞLAMLAR KERESTE",
+        "gebze istasyon saglamlar kereste"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Keresteciler",
+      "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "notes": "Doğrulandı: Darıca Keresteciler durağıyla karıştırılmamalı."
+    },
+    {
+      "slug": "gebze_sarkuysan_lisesi",
+      "canonical_name": "Gebze Sarkuysan Lisesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Osman Yılmaz Mah., Barbaros Cd. No:33, 41400 Gebze/Kocaeli (Sarkuysan Anadolu Lisesi)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJY_F9GYffyhQRyXddrj9t8O4",
+      "aliases": [
+        "sarkuysan lise",
+        "Sarkuysan Lisesi",
+        "sarkuysan lisesi",
+        "Sarkuysan lisesi",
+        "gebze sarkuysan lisesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_center",
+      "canonical_name": "Gebze Center",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Tatlıkuyu Mah., Güney Yanyol Cd. No:310 (Gebze Center AVM), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Center+AVM+Gebze+Kocaeli",
+      "aliases": [
+        "GEBZE CENTER",
+        "gebze center"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_eskihisar_gobek",
+      "canonical_name": "Gebze Eskihisar Göbek",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Tatlıkuyu / İstasyon / Eskihisar D-100 Feribot Yolu Kavşağı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Eskihisar+Kavsagi+Gebze+Kocaeli",
+      "aliases": [
+        "ESKİHİSAR GÖBEK",
+        "eskihisar gobek",
+        "gebze eskihisar gobek"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_mamikler_kunefe",
+      "canonical_name": "Gebze Mamikler Künefe",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Köşklü Çeşme Mah., Yeni Bağdat Cd. No:471C, 41400 Gebze/Kocaeli (MAMİKLER KÜNEFE)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF0DnFAkhyxQR-4kxjvGQy2s",
+      "aliases": [
+        "MAMİKLER KÜNEFE GEBZE",
+        "mamikler kunefe gebze",
+        "gebze mamikler kunefe"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Ana Şube): Osman Yılmaz 607/1. Sk. No:38'de de 2. şubesi mevcut."
+    },
+    {
+      "slug": "gebze_baris_mahallesi_taksi_duragi",
+      "canonical_name": "Gebze Barış Mahallesi Taksi Durağı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Barış Mah., Koşuyolu Cd. / Dr. Zeki Acar Cd. civarı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Baris+Mahallesi+Taksi+Duragi+Gebze+Kocaeli",
+      "aliases": [
+        "barış mahallesi taksi durağı",
+        "baris mahallesi taksi duragi",
+        "gebze baris mahallesi taksi duragi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim (Tam Sokak)"
+    },
+    {
+      "slug": "gebze_mezarligi",
+      "canonical_name": "Gebze Mezarlığı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Osman Yılmaz Mah., Gebze Merkez Mezarlığı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Merkez+Mezarligi+Gebze+Kocaeli",
+      "aliases": [
+        "Gebze mezarlığı",
+        "gebze mezarligi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Mezarlık",
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge): Zemine Bircan için sadece ilk gün yazılmış, sonra taş fırın olarak güncellenmiş."
+    },
+    {
+      "slug": "beylikbagi_altun_bufe",
+      "canonical_name": "Beylikbağı Altun Büfe",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Ulus Mah., Ankara Cd. No:82, 41400 Gebze/Kocaeli (Altun Büfe)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJGe3IZMrfyhQRvceCZS_-FYs",
+      "aliases": [
+        "beylikbağı Altun büfe",
+        "beylikbagi altun bufe"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "beylikbagi_yildiz_bakkal",
+      "canonical_name": "Beylikbağı Yıldız Bakkal",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Beylikbağı Mah., 324. Sk. No:42, 41400 Gebze/Kocaeli (YİLDİZ BAKKAL)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJTfXZDgDfyhQRO-blnAV89V0",
+      "aliases": [
+        "yıldız bakkal",
+        "yildiz bakkal",
+        "beylikbagi yildiz bakkal"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: S3 güzergâh sırasıyla (08:45, Osmanağa Parkı öncesi) birebir uyumlu."
+    },
+    {
+      "slug": "beylikbagi_adem_yavuz_mahsuni_asik_mahsuni_serif_parki",
+      "canonical_name": "Beylikbağı / Adem Yavuz Mahsuni (Aşık Mahsuni Şerif Parkı)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Adem Yavuz / Beylikbağı bölgesi, Aşık Mahsuni Şerif Parkı (430 nolu hat kalkış durağı), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Asik+Mahsuni+Serif+Parki+Gebze+Kocaeli",
+      "aliases": [
+        "mahsuni",
+        "beylikbagi adem yavuz mahsuni asik mahsuni serif parki"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te yıldız cami (09:10) → mahsuni (09:10) → emkay (09:20) hattında."
+    },
+    {
+      "slug": "beylikbagi_mimar_sinan",
+      "canonical_name": "Beylikbağı Mimar Sinan",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Mimar Sinan Mah. (Beylikbağı bölgesi), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Mimar+Sinan+Mahallesi+Gebze+Kocaeli",
+      "aliases": [
+        "BEYLİKBAĞI/MİMAR SİNAN",
+        "beylikbagi mimar sinan"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Mahalle): Spesifik durak noktası belirtilmemiş."
+    },
+    {
+      "slug": "mutlukent_migros_jet",
+      "canonical_name": "Mutlukent Migros Jet",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Yenikent / Mutlukent, Issıkgöl Cd. / Mutlukent Bulvarı civarı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Migros+Jet+Mutlukent+Gebze+Kocaeli",
+      "aliases": [
+        "MUTLUKENT/ MİGROS JET",
+        "mutlukent migros jet"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge)"
+    },
+    {
+      "slug": "gebze_istasyon_demirtas_opet_duragi",
+      "canonical_name": "Gebze İstasyon Demirtaş Opet Durağı",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "İstasyon Mah., Güney Yanyol Cd. No:172, 41400 Gebze/Kocaeli (Demirtaş Akaryakıt — Opet)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJf641NXcgyxQRS6Z72-eTlE4",
+      "aliases": [
+        "demirtaş opet durağı",
+        "demirtas opet duragi",
+        "gebze istasyon demirtas opet duragi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Opet",
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_kosklucesme_daldaban_opet",
+      "canonical_name": "Gebze Köşklüçeşme Daldaban Opet",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Köşklü Çeşme Mah., Yeni Bağdat Cd. No:281, 41400 Gebze/Kocaeli (Opet Göksay Petrol — Daldaban Parkı yanı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJC8fZ6oTfyhQRy7_g5ks8mj8",
+      "aliases": [
+        "daldaban opet",
+        "gebze kosklucesme daldaban opet"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Opet",
+      "default_corridor": null,
+      "notes": "Doğrulandı: Daldaban Parkı (530/2. Sk.) 200 m mesafesinde olduğu için halk arasında \"Daldaban Opet\" olarak bilinir."
+    },
+    {
+      "slug": "gebze_nazli_eczanesi",
+      "canonical_name": "Gebze Nazlı Eczanesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Osman Yılmaz Mah., Yeni Bağdat Cd. No:459, 41400 Gebze/Kocaeli (Nazlı Eczanesi Gebze)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ-UjnVH4gyxQRjzPjYlIKsEk",
+      "aliases": [
+        "nazlı Eczanesi",
+        "nazli eczanesi",
+        "gebze nazli eczanesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_alemdar_koprusu_e5_yanyol",
+      "canonical_name": "Gebze Alemdar Köprüsü (E5 Yanyol)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Köşklü Çeşme Mah., D-100 / E5 Yanyol (Çayırova–Gebze sınırı, 409/420/435MR durağı), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Alemdar+Koprusu+Kosklu+Cesme+Gebze+Kocaeli",
+      "aliases": [
+        "Alemdar köprüsü",
+        "alemdar koprusu",
+        "gebze alemdar koprusu e5 yanyol"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "gebze_inonu_shell",
+      "canonical_name": "Gebze İnönü Shell",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "İnönü Mah., Gebze Güzeller OSB 3. Mah. (veya Gaziler Issıkgöl Cd. Shell), 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJj7sI1mAnyxQRIwyrsLveIUo",
+      "aliases": [
+        "inönü shell",
+        "inonu shell",
+        "İnönü shell",
+        "gebze inonu shell"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Shell",
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Emin Değilim (Şube): S4'te eşref bitlis (09:20) → inönü shell (09:20) → kavak (09:30) sırasında; Güzeller/İnönü Shell ile uyumlu."
+    },
+    {
+      "slug": "adem_yavuz_cayirova_class",
+      "canonical_name": "Adem Yavuz / Çayırova Class",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Adem Yavuz Mah., Yeni Bağdat Cd. No:36, 41400 Gebze/Kocaeli (Class — Adem Yavuz Kapalı Pazar yakını)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJNVo9mQHfyhQRNB4wenlGtiY",
+      "aliases": [
+        "çayırova class",
+        "cayirova class",
+        "adem yavuz cayirova class"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Emin Değilim (Şube Seçimi): S3'te adem yavuz kapalı Pazar (09:30) → çayırova class (09:30) sırasında olduğundan Adem Yavuz'daki Class (Yeni Bağdat Cd. No:36) olma ihtimali çok yüksek; Çayırova Cumhuriyet'teki Class-Güner Petrol de alternatif."
+    },
+    {
+      "slug": "gebze_teknik_universitesi_gtu",
+      "canonical_name": "Gebze Teknik Üniversitesi (GTÜ)",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Cumhuriyet Mah., 2254. Sk. No:2, 41400 Çayırova/Kocaeli (İdari olarak Çayırova, Darıca-Gebze sınırı)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Teknik+Universitesi+Cayirova+Kocaeli",
+      "aliases": [
+        "gtü",
+        "gtu",
+        "Gtü",
+        "GTÜ",
+        "gebze teknik universitesi gtu"
+      ],
+      "unique_worker_count": 15,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (En Yoğun Durak): Genellikle ana kapı / Marmaray girişi veya KYK yurtları önü."
+    },
+    {
+      "slug": "cayirova_eski_fevzi_cakmak_hakmar_durak_bufe",
+      "canonical_name": "Çayırova Eski Fevzi Çakmak (Hakmar / Durak Büfe)",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Özgürlük Mah. (Eski adı Fevzi Çakmak Mah.), Uğur Mumcu Cd. / Mehmet Akif Ersoy Cd. (Hakmar önü), 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Ozgurluk+Mahallesi+Hakmar+Cayirova+Kocaeli",
+      "aliases": [
+        "eski fevzi çakmak",
+        "eski fevzi cakmak",
+        "eski Fevzi çakmak",
+        "ÇAYIROVA/ ESKİ FEVZİ ÇAKMAK",
+        "cayirova eski fevzi cakmak",
+        "Özgürlük Mahallesi Eski Fevzi Çakmak Durak Büfe veya Halkmar önü",
+        "ozgurluk mahallesi eski fevzi cakmak durak bufe veya halkmar onu",
+        "Eski Fevzi Çakmak Halkmar önü",
+        "eski fevzi cakmak halkmar onu",
+        "Fevzi çakmak hakmar",
+        "fevzi cakmak hakmar",
+        "cayirova eski fevzi cakmak hakmar durak bufe"
+      ],
+      "unique_worker_count": 5,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Durak Büfe",
+      "default_corridor": null,
+      "notes": "Doğrulandı (Bölge): 4 isimli + 1 isimsiz numara. Özgürlük Mah.'nin eski adı Fevzi Çakmak'tır."
+    },
+    {
+      "slug": "toki_muhtemelen_sekerpinar_toki",
+      "canonical_name": "TOKİ (Muhtemelen Şekerpınar TOKİ)",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Şekerpınar / Cumhuriyet / Akse TOKİ Konutları, 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Sekerpinar+TOKI+Cayirova+Kocaeli",
+      "aliases": [
+        "toki",
+        "Toki",
+        "toki muhtemelen sekerpinar toki"
+      ],
+      "unique_worker_count": 5,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "TOKİ",
+      "default_corridor": null,
+      "notes": "Emin Değilim: S2'de 09:40 (10:00 OPLOG Şekerpınar vardiyasının son durağı) ve Fatma Demirci'nin ertesi gün sekerpinar yazması Şekerpınar TOKİ'yi işaret ediyor; ancak sekerpinar ile birleştirilmedi."
+    },
+    {
+      "slug": "cayirova_emkay_petrol",
+      "canonical_name": "Çayırova Emkay Petrol",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "İnönü Mah., Ragıp Demirkol Blv. No:2, 41420 Çayırova/Kocaeli (Eski Total Emkay Petrol — Yeni: Mutlukent Akaryakıt)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJKYvqr0DfyhQR_7Hc8Y-Lmd0",
+      "aliases": [
+        "emkay",
+        "Emkay Petrol",
+        "emkay petrol",
+        "cayirova emkay petrol"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı: Gebze–Çayırova sınırında Ragıp Demirkol Blv. No:2'de yer alır; eski adıyla Emkay Petrol olarak anılır."
+    },
+    {
+      "slug": "cayirova_akse_sapagi",
+      "canonical_name": "Çayırova Akse Sapağı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Akse Mah. bağlantı kavşağı (Fatih Cd. / Rahmi Dibek Cd. – D-100/TEM bağlantısı), 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Akse+Sapagi+Cayirova+Kocaeli",
+      "aliases": [
+        "AKSE SAPAGI",
+        "akse sapagi",
+        "Akse sapağı",
+        "akse sapağı",
+        "cayirova akse sapagi"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: 2 isimli + 1 isimsiz numara."
+    },
+    {
+      "slug": "cayirova_karakol",
+      "canonical_name": "Çayırova Karakol",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Yenimahalle, Fatih Cd. civarı (Çayırova İlçe Emniyet Müdürlüğü / Polis Merkezi), 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Cayirova+Ilce+Emniyet+Mudurlugu+Cayirova+Kocaeli",
+      "aliases": [
+        "ÇAYIROVA/ KARAKOL",
+        "cayirova karakol",
+        "Çayırova kardeşler karakol tarafı",
+        "cayirova kardesler karakol tarafi",
+        "Çayırova karakol",
+        "karakol"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: İdris Emre Bitirgiç bu durakla Duman Kardeşler arasında dönüşümlü yazmıştır."
+    },
+    {
+      "slug": "cayirova_duman_kardesler",
+      "canonical_name": "Çayırova Duman Kardeşler",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Yeni Mah., 5108/1. Sk., 41420 Çayırova/Kocaeli (Duman Kardeşler Odun Ekmeği)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJB5LIqB_fyhQRVU0Jf6Cta6A",
+      "aliases": [
+        "Duman Kardeşler",
+        "duman kardesler",
+        "Çayırova Duman Kardeşler",
+        "cayirova duman kardesler",
+        "Çayırova duman kardeşler"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Çayırova Karakolu'na çok yakın. (Akse Muammer Aksoy Cd.'de 2. şubesi vardır.)"
+    },
+    {
+      "slug": "cayirova_yenimahalle_taksi_duragi",
+      "canonical_name": "Çayırova Yenimahalle Taksi Durağı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Yeni Mah., Fatih Cd., 41420 Çayırova/Kocaeli (Yeni Mahalle Taksi Durağı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJtckR8h3fyhQR16qdWD9kpyk",
+      "aliases": [
+        "yeni mahalle taksi",
+        "yeni mahalle taksi durağı",
+        "yeni mahalle taksi duragi",
+        "Yenimahalle taksi durağı",
+        "yenimahalle taksi duragi",
+        "Yeni mahalle taksi durağı",
+        "cayirova yenimahalle taksi duragi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "cayirova_cagdaskent_taksi_duragi",
+      "canonical_name": "Çayırova Çağdaşkent Taksi Durağı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Akse Mah., 527. Sk. (Çağdaşkent), 41420 Çayırova/Kocaeli (Çağdaş Taksi)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJTZbLxTXfyhQRb3R0D0Lso5M",
+      "aliases": [
+        "çağdaşkent taksi",
+        "cagdaskent taksi",
+        "Çağdaşkent taksi durağı",
+        "cagdaskent taksi duragi",
+        "çağdaş taksi duragı",
+        "cagdas taksi duragi",
+        "cayirova cagdaskent taksi duragi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Doğrulandı: Abdullah Özdemir'in çağdaş taksi duragı yazımı S4 çaprazıyla birleştirildi."
+    },
+    {
+      "slug": "cayirova_cinar_market",
+      "canonical_name": "Çayırova Çınar Market",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Özgürlük Mah., 220. Sk. & İstiklal Cd. No:17, 41420 Çayırova/Kocaeli (ÇINAR MARKET)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJS-HELz3fyhQRZHn_WLi50ps",
+      "aliases": [
+        "çınar market",
+        "cinar market",
+        "Çınar Market",
+        "cayirova cinar market"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Çınar",
+      "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te zehra market (09:20) → çınar market (09:20) → adem yavuz kapalı Pazar (09:30) hattındadır. Darıca Çınar durak ile karıştırılmamalı."
+    },
+    {
+      "slug": "cayirova_necmettin_erbakan_kultur_merkezi",
+      "canonical_name": "Çayırova Necmettin Erbakan Kültür Merkezi",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Yeni Mah., Ali Haydar Efendi Cd. No:25, 41420 Çayırova/Kocaeli (Prof. Dr. Necmettin Erbakan Kültür Merkezi)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJm0vpj_7eyhQRPFvORuZbmZg",
+      "aliases": [
+        "Necmettin Erbakan kültür merkezi",
+        "necmettin erbakan kultur merkezi",
+        "cayirova necmettin erbakan kultur merkezi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Kültür Merkezi",
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "cayirova_gul_pastanesi",
+      "canonical_name": "Çayırova Gül Pastanesi",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Özgürlük Mah., Rahmi Dibek Cd. No:64, 41420 Çayırova/Kocaeli (GÜL PASTA BÖREK CAFE)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJG0C7ZiTfyhQRdZAZbByDSqE",
+      "aliases": [
+        "ÇAYIROVA /GÜL PASTANESİ",
+        "cayirova gul pastanesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Yakın Eşleşme): Cumhuriyet Namık Kemal Cd. 53E'de de Baniçkam (Gül Pastanesi) vardır."
+    },
+    {
+      "slug": "cayirova_akse_cami",
+      "canonical_name": "Çayırova Akse Cami",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Akse Mah., Akse Merkez Camii, 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Akse+Cami+Cayirova+Kocaeli",
+      "aliases": [
+        "akse cami",
+        "Akse cami",
+        "Akse Cami",
+        "Akse Mahallesi",
+        "akse mahallesi",
+        "cayirova akse cami"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı: Eyüp Yürektürk'ün 17.07'deki Akse Mahallesi mesajı çaprazla birleştirildi."
+    },
+    {
+      "slug": "cayirova_akse_mezarligi",
+      "canonical_name": "Çayırova Akse Mezarlığı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Akse Mah., Akse Mezarlığı, 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Akse+Mezarligi+Cayirova+Kocaeli",
+      "aliases": [
+        "Akse mezarligi",
+        "akse mezarligi",
+        "cayirova akse mezarligi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Mezarlık",
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "cayirova_selale_park_taksi_duragi",
+      "canonical_name": "Çayırova Şelale Park Taksi Durağı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Özgürlük Mah., Uğur Mumcu Cd. No:72, 41420 Çayırova/Kocaeli (Şelale Park Taksi Durağı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJWeuIgLHfyhQRTKQQahSa-OE",
+      "aliases": [
+        "Şelale park taksi durağı önü",
+        "selale park taksi duragi onu",
+        "cayirova selale park taksi duragi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı"
+    },
+    {
+      "slug": "emkay_ustu_ragip_demirkol_kavsagi",
+      "canonical_name": "Emkay Üstü Ragıp Demirkol Kavşağı",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "İnönü / Cumhuriyet Mah., Ragıp Demirkol Bulvarı Kavşağı (Emkay Petrol üstü), Çayırova–Gebze sınırı",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Ragip+Demirkol+Bulvari+Kavsak+Cayirova+Kocaeli",
+      "aliases": [
+        "emkay üstü ragıp demirkol kavşağı",
+        "emkay ustu ragip demirkol kavsagi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Kavşak)"
+    },
+    {
+      "slug": "cayirova_mcdonald_s_koprusu",
+      "canonical_name": "Çayırova McDonald's Köprüsü",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Çayırova D-100 / E5 üzeri McDonald's Köprüsü mevkii, 41420 Çayırova/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=McDonalds+Koprusu+Cayirova+Kocaeli",
+      "aliases": [
+        "McDonald’s köprüsü",
+        "mcdonald s koprusu",
+        "cayirova mcdonald s koprusu"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Doğrulandı (Yerel Mevki): Çayırova'da bilinen E5 üst geçit noktası."
+    },
+    {
+      "slug": "sir_market_muhtemelen_cayirova_ozgurluk",
+      "canonical_name": "Sır Market (Muhtemelen Çayırova Özgürlük)",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Özgürlük Mah., Mehmet Akif Ersoy Cd. No:60, 41420 Çayırova/Kocaeli (Haritada \"Sir\" olarak kayıtlı)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJx68RrhjfyhQRP_1LusiQtw0",
+      "aliases": [
+        "sır market",
+        "sir market",
+        "sir market muhtemelen cayirova ozgurluk"
+      ],
+      "unique_worker_count": 3,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim: 3 kişi (Yasin Aslan, Gökçe Çelik, Neslihan Çelik) ilçe yazmadan paylaşmış; haritada Özgürlük Mah.'deki \"Sir\" ile eşleşiyor ama doğrulanmalı."
+    },
+    {
+      "slug": "bizim_market",
+      "canonical_name": "Bizim Market",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Çapraz İpucu (S9): Emirhan Karakuş ertesi gün Çınar durak darıca yazmış ⇒ Darıca bölgesi muhtemel",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Bizim+Market+Darica+Kocaeli",
+      "aliases": [
+        "BİZİM MARKET",
+        "bizim market"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim: Şube doğrulanmalı."
+    },
+    {
+      "slug": "opet_sube_belirsiz",
+      "canonical_name": "Opet (Şube Belirsiz)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Güzergâh İpucu (S3): opet (08:45) → yıldız bakkal (08:45) → osman ağa parkı (08:50) ⇒ Gebze Beylikbağı / Cumhuriyet (2252. Sk. No:10 veya Göksay Petrol)",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJv_1QP1LeyhQRlJJIXr6wU30",
+      "aliases": [
+        "opet",
+        "opet sube belirsiz"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Opet",
+      "default_corridor": null,
+      "notes": "Emin Değilim: Ayşe Seçkin S7'de Ahmetpembegüllü kültür merkezi yazmıştır."
+    },
+    {
+      "slug": "ptt_sube_belirsiz",
+      "canonical_name": "PTT (Şube Belirsiz)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Güzergâh İpucu (S4): ptt (08:50) → kültür merkezi (08:50) → yeni mahalle taksi (09:00) ⇒ Çayırova PTT ihtimali çok yüksek",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=PTT+Yenimahalle+Cayirova+Kocaeli",
+      "aliases": [
+        "ptt",
+        "ptt sube belirsiz"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "PTT",
+      "default_corridor": null,
+      "notes": "Emin Değilim: Darıca Eski PTT ile karıştırılmamalı."
+    },
+    {
+      "slug": "kultur_merkezi_hangisi_belirsiz",
+      "canonical_name": "Kültür Merkezi (Hangisi Belirsiz)",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Güzergâh İpucu (S4): ptt (08:50) → kültür merkezi (08:50) → yeni mahalle taksi (09:00) ⇒ Çayırova Prof. Dr. Necmettin Erbakan Kültür Merkezi ihtimali çok yüksek",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJm0vpj_7eyhQRPFvORuZbmZg",
+      "aliases": [
+        "kültür merkezi",
+        "kultur merkezi",
+        "kultur merkezi hangisi belirsiz"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Kültür Merkezi",
+      "default_corridor": null,
+      "notes": "Emin Değilim: Bölgede 3 farklı kültür merkezi var (Necmettin Erbakan, Ahmet Pembegüllü, Adnan Menderes)."
+    },
+    {
+      "slug": "peynirci_baba_sube_belirsiz",
+      "canonical_name": "Peynirci Baba (Şube Belirsiz)",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Çapraz İpucu (S5): Elif Kızılkaya S5'te gamze kuruyemiş (Gebze) durağındadır ⇒ Gebze Merkez şubesi muhtemel",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Peynirci+Baba+Gebze+Kocaeli",
+      "aliases": [
+        "Peynirci baba",
+        "peynirci baba",
+        "peynirci baba sube belirsiz"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim: Birden fazla şube mevcut."
+    },
+    {
+      "slug": "tas_firin",
+      "canonical_name": "Taş Fırın",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Çapraz İpucu (S10): Zemine Bircan için 21.07'de Gebze mezarlığı yazılmış ⇒ Mustafapaşa Yeni Bağdat Cd. No:525 (41 TAŞ FIRIN) veya Tatlıkuyu (Taş fırın simitçi) muhtemel",
+      "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJiX8nVQAhyxQRrlrEd5bEJYY",
+      "aliases": [
+        "tasfirin",
+        "taşfirin",
+        "taş fırın",
+        "tas firin",
+        "taşfirin duragim",
+        "tasfirin duragim"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "specific_stop",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Emin Değilim: Aynı adlı birden fazla fırın/şube var."
+    },
+    {
+      "slug": "ataturk_mahallesi",
+      "canonical_name": "Atatürk Mahallesi",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Çayırova (S4'te yeni mahalle taksi → atatürk mh → çağdaşkent taksi sırasında)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Ataturk+Mahallesi+Cayirova+Kocaeli",
+      "aliases": [
+        "atatürk mh",
+        "ataturk mh",
+        "Atatürk mahallesi",
+        "ataturk mahallesi"
+      ],
+      "unique_worker_count": 2,
+      "stop_type": "general_area",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Çayırova (S4'te yeni mahalle taksi → atatürk mh → çağdaşkent taksi sırasında)"
+    },
+    {
+      "slug": "baris_mahallesi",
+      "canonical_name": "Barış Mahallesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Gebze (Koşuyolu / Dr. Zeki Acar Cd. ekseninde bilinen merkez durak kastedilir, spesifik ad yazılmamış)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Baris+Mahallesi+Gebze+Kocaeli",
+      "aliases": [
+        "Barış mahallesi",
+        "baris mahallesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "general_area",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": null,
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (Koşuyolu / Dr. Zeki Acar Cd. ekseninde bilinen merkez durak kastedilir, spesifik ad yazılmamış)"
+    },
+    {
+      "slug": "sultan_orhan_mahallesi",
+      "canonical_name": "Sultan Orhan Mahallesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Gebze (Millet Bahçesi / İlyasbey Cd. / Yeni Bağdat Cd. civarı)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Sultan+Orhan+Mahallesi+Gebze+Kocaeli",
+      "aliases": [
+        "GEBZE / SULTAN ORHAN MAH.",
+        "gebze sultan orhan mah",
+        "sultan orhan mahallesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "general_area",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": null,
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (Millet Bahçesi / İlyasbey Cd. / Yeni Bağdat Cd. civarı)"
+    },
+    {
+      "slug": "inonu_mahallesi",
+      "canonical_name": "İnönü Mahallesi",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Gebze (muhtemel; S9 gece servisinde ESKİHİSAR GÖBEK 23:25 → İNÖNÜ MAH 23:30) – Emin Değilim",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Inonu+Mahallesi+Gebze+Kocaeli",
+      "aliases": [
+        "İNÖNÜ MAH",
+        "inonu mah",
+        "inonu mahallesi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "general_area",
+      "confidence": "uncertain",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": null,
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (muhtemel; S9 gece servisinde ESKİHİSAR GÖBEK 23:25 → İNÖNÜ MAH 23:30) – Emin Değilim"
+    },
+    {
+      "slug": "sekerpinar",
+      "canonical_name": "Şekerpınar",
+      "city": "Kocaeli",
+      "district": "Çayırova",
+      "address": "Çayırova (Fatma Demirci bir gün önce Toki yazmış; kesin teyit olmadığı için birleştirilmedi)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Sekerpinar+Cayirova+Kocaeli",
+      "aliases": [
+        "sekerpinar"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "general_area",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": null,
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Çayırova (Fatma Demirci bir gün önce Toki yazmış; kesin teyit olmadığı için birleştirilmedi)"
+    },
+    {
+      "slug": "korfez_bolge_disi",
+      "canonical_name": "Körfez (Bölge Dışı)",
+      "city": "Kocaeli",
+      "district": "Darıca",
+      "address": "Körfez / Kocaeli (Darıca–Gebze–Çayırova dışı kayıt; Zenur Akat)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Korfez+Kocaeli",
+      "aliases": [
+        "KÖRFEZ",
+        "korfez",
+        "korfez bolge disi"
+      ],
+      "unique_worker_count": 1,
+      "stop_type": "general_area",
+      "confidence": "verified",
+      "is_ambiguous": true,
+      "ambiguity_group": "Genel Bölge",
+      "default_corridor": null,
+      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Körfez / Kocaeli (Darıca–Gebze–Çayırova dışı kayıt; Zenur Akat)"
+    },
+    {
+      "slug": "gebze_yeni_adliye",
+      "canonical_name": "Gebze Yeni Adliye",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Güzeller / Sultan Orhan Mah., Gebze Adliye Sarayı, 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Gebze+Adliye+Sarayi+Kocaeli",
+      "aliases": [
+        "yeni adliye",
+        "gebze yeni adliye",
+        "adliye"
+      ],
+      "unique_worker_count": 0,
+      "stop_type": "ad_route_only",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak."
+    },
+    {
+      "slug": "gebze_yenikent",
+      "canonical_name": "Gebze Yenikent",
+      "city": "Kocaeli",
+      "district": "Gebze",
+      "address": "Yenikent Mah., 41400 Gebze/Kocaeli",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Yenikent+Mahallesi+Gebze+Kocaeli",
+      "aliases": [
+        "yenikent",
+        "gebze yenikent"
+      ],
+      "unique_worker_count": 0,
+      "stop_type": "ad_route_only",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak."
+    },
+    {
+      "slug": "tuzla_sifa_mahallesi",
+      "canonical_name": "Tuzla Şifa Mahallesi",
+      "city": "İstanbul",
+      "district": "Tuzla / Şifa",
+      "address": "Şifa Mah., Tuzla/İstanbul (Çayırova–Şifa sınırı)",
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=Sifa+Mahallesi+Tuzla+Istanbul",
+      "aliases": [
+        "sifa",
+        "şifa",
+        "sifa mahallesi",
+        "tuzla sifa"
+      ],
+      "unique_worker_count": 0,
+      "stop_type": "ad_route_only",
+      "confidence": "verified",
+      "is_ambiguous": false,
+      "ambiguity_group": null,
+      "default_corridor": null,
+      "notes": "Resmi İK ilanlarında (Desensan Çayırova – Şifa hattı) yer alan sınır durağı."
+    }
+  ],
+  "corridors": [
+    {
+      "slug": "hat_1_darica_ana_ekseni",
+      "name": "Hat 1 – Darıca Ana Ekseni",
+      "sample_plate": "41 P 5993",
+      "time_window": "08:50–09:30",
+      "stops": [
+        {
+          "stop_order": 1,
+          "label": "Beşevler",
+          "pickup_time": "08:50",
+          "matched_slug": "darica_gebze_siniri_besevler_tunelustu_taksi"
+        },
+        {
+          "stop_order": 2,
+          "label": "Durak Büfe",
+          "pickup_time": "09:00",
+          "matched_slug": "durak_bufe_darica_hatti"
+        },
+        {
+          "stop_order": 3,
+          "label": "İstasyon Shell",
+          "pickup_time": "09:00",
+          "matched_slug": "darica_istasyon_shell"
+        },
+        {
+          "stop_order": 4,
+          "label": "Darıca AVM",
+          "pickup_time": "09:00",
+          "matched_slug": "darica_park_avm_yanan_avm"
+        },
+        {
+          "stop_order": 5,
+          "label": "Ozçelik",
+          "pickup_time": "09:00",
+          "matched_slug": "ozcelik_darica_hatti"
+        },
+        {
+          "stop_order": 6,
+          "label": "Sağlık Ocağı",
+          "pickup_time": "09:10",
+          "matched_slug": "darica_ataturk_caddesi_saglik_ocagi"
+        },
+        {
+          "stop_order": 7,
+          "label": "Cevizli",
+          "pickup_time": "09:10",
+          "matched_slug": "darica_cevizli_firin"
+        },
+        {
+          "stop_order": 8,
+          "label": "Go Petrol",
+          "pickup_time": "09:20",
+          "matched_slug": "darica_go_petrol_ataturk_caddesi"
+        },
+        {
+          "stop_order": 9,
+          "label": "Darıca Marmaray",
+          "pickup_time": "09:20",
+          "matched_slug": "darica_marmaray"
+        },
+        {
+          "stop_order": 10,
+          "label": "Yayla",
+          "pickup_time": "09:30",
+          "matched_slug": "nenehatun_yayla_pastanesi_flormar"
+        },
+        {
+          "stop_order": 11,
+          "label": "Hayvanat Bahçesi",
+          "pickup_time": "09:30",
+          "matched_slug": "darica_hayvanat_bahcesi"
+        }
+      ]
+    },
+    {
+      "slug": "hat_2_beylikbagi_adem_yavuz_cayirova_ekseni",
+      "name": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
+      "sample_plate": "41 P 1713",
+      "time_window": "08:45–09:30",
+      "stops": [
+        {
+          "stop_order": 1,
+          "label": "Opet",
+          "pickup_time": "08:45",
+          "matched_slug": "gebze_istasyon_demirtas_opet_duragi"
+        },
+        {
+          "stop_order": 2,
+          "label": "Yıldız Bakkal",
+          "pickup_time": "08:45",
+          "matched_slug": "beylikbagi_yildiz_bakkal"
+        },
+        {
+          "stop_order": 3,
+          "label": "Osmanağa Parkı",
+          "pickup_time": "08:50",
+          "matched_slug": "beylikbagi_osmanaga_parki"
+        },
+        {
+          "stop_order": 4,
+          "label": "Eyüp Cami Beylikbağı",
+          "pickup_time": "09:00",
+          "matched_slug": "beylikbagi_eyup_cami"
+        },
+        {
+          "stop_order": 5,
+          "label": "Kadir Bakkal",
+          "pickup_time": "09:00",
+          "matched_slug": "beylikbagi_kadir_bakkal"
+        },
+        {
+          "stop_order": 6,
+          "label": "Yıldız Cami",
+          "pickup_time": "09:10",
+          "matched_slug": "beylikbagi_yildiz_cami"
+        },
+        {
+          "stop_order": 7,
+          "label": "Mahsuni",
+          "pickup_time": "09:10",
+          "matched_slug": "beylikbagi_adem_yavuz_mahsuni_asik_mahsuni_serif_parki"
+        },
+        {
+          "stop_order": 8,
+          "label": "Emkay",
+          "pickup_time": "09:20",
+          "matched_slug": "cayirova_emkay_petrol"
+        },
+        {
+          "stop_order": 9,
+          "label": "Zehra Market",
+          "pickup_time": "09:20",
+          "matched_slug": "gebze_zehra_market"
+        },
+        {
+          "stop_order": 10,
+          "label": "Çınar Market",
+          "pickup_time": "09:20",
+          "matched_slug": "cayirova_cinar_market"
+        },
+        {
+          "stop_order": 11,
+          "label": "Adem Yavuz Kapalı Pazar",
+          "pickup_time": "09:30",
+          "matched_slug": "adem_yavuz_kapali_pazar_atm_trafo"
+        },
+        {
+          "stop_order": 12,
+          "label": "Çayırova Class",
+          "pickup_time": "09:30",
+          "matched_slug": "adem_yavuz_cayirova_class"
+        }
+      ]
+    },
+    {
+      "slug": "hat_3_cayirova_gaziler_kavak_ekseni",
+      "name": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
+      "sample_plate": "34 PRE 60",
+      "time_window": "08:50–09:30",
+      "stops": [
+        {
+          "stop_order": 1,
+          "label": "PTT",
+          "pickup_time": "08:50",
+          "matched_slug": "darica_eski_ptt"
+        },
+        {
+          "stop_order": 2,
+          "label": "Kültür Merkezi",
+          "pickup_time": "08:50",
+          "matched_slug": "darica_adnan_menderes_kultur_merkezi"
+        },
+        {
+          "stop_order": 3,
+          "label": "Yeni Mahalle Taksi",
+          "pickup_time": "09:00",
+          "matched_slug": "cayirova_yenimahalle_taksi_duragi"
+        },
+        {
+          "stop_order": 4,
+          "label": "Atatürk Mh",
+          "pickup_time": "09:00",
+          "matched_slug": "ataturk_mahallesi"
+        },
+        {
+          "stop_order": 5,
+          "label": "Çağdaşkent Taksi",
+          "pickup_time": "09:10",
+          "matched_slug": "cayirova_cagdaskent_taksi_duragi"
+        },
+        {
+          "stop_order": 6,
+          "label": "Eşref Bitlis",
+          "pickup_time": "09:20",
+          "matched_slug": "gebze_esref_bitlis_parki_ve_a101"
+        },
+        {
+          "stop_order": 7,
+          "label": "İnönü Shell",
+          "pickup_time": "09:20",
+          "matched_slug": "gebze_inonu_shell"
+        },
+        {
+          "stop_order": 8,
+          "label": "Kavak",
+          "pickup_time": "09:30",
+          "matched_slug": "gebze_kavak_eczanesi"
+        }
+      ]
+    },
+    {
+      "slug": "hat_4_gebze_merkez_kosklucesme_ekseni",
+      "name": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
+      "sample_plate": "34 GJ 6007",
+      "time_window": "09:10–09:20",
+      "stops": [
+        {
+          "stop_order": 1,
+          "label": "Gamze Kuruyemiş",
+          "pickup_time": "09:10",
+          "matched_slug": "gebze_gamze_kuruyemis"
+        },
+        {
+          "stop_order": 2,
+          "label": "Sarkuysan Lise",
+          "pickup_time": "09:20",
+          "matched_slug": "gebze_sarkuysan_lisesi"
+        },
+        {
+          "stop_order": 3,
+          "label": "Köşklüçeşme Parkı",
+          "pickup_time": "09:20",
+          "matched_slug": "gebze_kosklucesme_parki"
+        }
+      ]
+    },
+    {
+      "slug": "hat_5_darica_gebze_kirazpinar_uzun_hat",
+      "name": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
+      "sample_plate": "41 ART 862",
+      "time_window": "06:35–08:10",
+      "stops": [
+        {
+          "stop_order": 1,
+          "label": "Darıca Cevizli Fırın",
+          "pickup_time": "06:35",
+          "matched_slug": "darica_cevizli_firin"
+        },
+        {
+          "stop_order": 2,
+          "label": "Nenehatun İtfaiye",
+          "pickup_time": "06:40",
+          "matched_slug": "darica_nenehatun_itfaiye"
+        },
+        {
+          "stop_order": 3,
+          "label": "Aşık Veysel BİM",
+          "pickup_time": "06:45",
+          "matched_slug": null
+        },
+        {
+          "stop_order": 4,
+          "label": "İstasyon Adnan Menderes Bıcır Giyim",
+          "pickup_time": "06:50",
+          "matched_slug": "darica_istasyon_adnan_menderes_bicir_giyim"
+        },
+        {
+          "stop_order": 5,
+          "label": "Yanan AVM Karşısı Büyük Hakmar",
+          "pickup_time": "06:50",
+          "matched_slug": "darica_istasyon_yanan_avm_karsisi_buyuk_hakmar"
+        },
+        {
+          "stop_order": 6,
+          "label": "Gebze İstasyon Sağlamlar Kereste",
+          "pickup_time": "06:55",
+          "matched_slug": "gebze_istasyon_saglamlar_kereste"
+        },
+        {
+          "stop_order": 7,
+          "label": "Köşklüçeşme Parkı",
+          "pickup_time": "07:10",
+          "matched_slug": "gebze_kosklucesme_parki"
+        },
+        {
+          "stop_order": 8,
+          "label": "Gamze Kuruyemiş",
+          "pickup_time": "07:20",
+          "matched_slug": "gebze_gamze_kuruyemis"
+        },
+        {
+          "stop_order": 9,
+          "label": "Millet Bahçesi Çetin Market Sultan Orhan",
+          "pickup_time": "07:30",
+          "matched_slug": null
+        },
+        {
+          "stop_order": 10,
+          "label": "Kirazpınar Yeni TOKİ",
+          "pickup_time": "07:40",
+          "matched_slug": "kirazpinar_yeni_toki_kamyon_garajina_varmadan"
+        },
+        {
+          "stop_order": 11,
+          "label": "Kirazpınar Kent Konut Karşısı",
+          "pickup_time": "07:50",
+          "matched_slug": "kirazpinar_kent_konut_karsisi"
+        },
+        {
+          "stop_order": 12,
+          "label": "Kirazpınar Emlak Konutları 2. Etap 5800 Ada",
+          "pickup_time": "08:00",
+          "matched_slug": "kirazpinar_emlak_konutlari_2_etap_5800_ada"
+        },
+        {
+          "stop_order": 13,
+          "label": "Kirazpınar Seç Market",
+          "pickup_time": "08:10",
+          "matched_slug": "kirazpinar_sec_market"
+        }
+      ]
+    }
+  ]
+}
