@@ -1,0 +1,326 @@
+import { useState } from 'react';
+import { Ban, Eye, FileText, Search, ShieldAlert } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Modal } from '@/components/ui/Modal';
+import { useHr, type DocsChecklist } from '@/features/hr/HrContext';
+import { DOC_TYPE_LABELS, getSignedDocumentUrl } from '@/lib/documentUtils';
+import { trNormalize } from '@/lib/turkishSearch';
+import type { HrWorkerMembership, WorkerDocument } from '@/types/database';
+
+const CHECKLIST_KEYS: Array<{ key: keyof DocsChecklist; label: string }> = [
+  { key: 'kimlik', label: 'Kimlik' },
+  { key: 'sgk', label: 'SGK' },
+  { key: 'isg', label: 'İSG' },
+  { key: 'saglik', label: 'Sağlık' },
+];
+
+export function HrWorkersPage() {
+  const {
+    memberships,
+    workspaces,
+    stops,
+    shuttleRoutes,
+    documents,
+    canManageSensitive,
+    canManageConfig,
+    updateWorkerMembership,
+  } = useHr();
+
+  const [query, setQuery] = useState('');
+  const [inspectMember, setInspectMember] = useState<HrWorkerMembership | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string; mime: string } | null>(
+    null,
+  );
+  const [docError, setDocError] = useState('');
+
+  const normQ = trNormalize(query);
+  const filtered = memberships.filter((m) => {
+    if (!normQ) return true;
+    const stopName = stops.find((s) => s.slug === m.primary_stop_slug)?.canonical_name || '';
+    return trNormalize(`${m.worker_name} ${m.worker_phone || ''} ${stopName}`).includes(normQ);
+  });
+
+  async function handleOpenDoc(doc: WorkerDocument) {
+    setDocError('');
+    try {
+      const url = await getSignedDocumentUrl(doc);
+      setPreviewDoc({
+        title: `${DOC_TYPE_LABELS[doc.doc_type]} — ${doc.file_name}`,
+        url,
+        mime: doc.mime_type,
+      });
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Belge açılamadı.');
+    }
+  }
+
+  const memberDocs = inspectMember
+    ? documents.filter((d) => d.worker_id === inspectMember.worker_id)
+    : [];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Yevmiyeci Kadrosu & Evraklar</h1>
+        <p className="mt-1 text-sm text-gray-600">
+          Çalışanların fabrika atamasını, servis durağını, İSG/SGK onaylarını ve profil belgelerini
+          yönetin.
+        </p>
+      </div>
+
+      <Card>
+        <div className="relative mb-4">
+          <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-gray-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Çalışan adı, telefon veya durak ara..."
+            className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
+          />
+        </div>
+
+        <div className="space-y-3">
+          {filtered.map((m) => {
+            const missingDocs = CHECKLIST_KEYS.some((k) => !m.docs_checklist[k.key]);
+            const reliability = m.reliability_score ?? 100;
+
+            return (
+              <div
+                key={m.id}
+                className="flex flex-col justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 lg:flex-row lg:items-center"
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-bold text-gray-900">{m.worker_name}</span>
+                    {m.status === 'blacklisted' ? (
+                      <Badge tone="danger">Kara Listede</Badge>
+                    ) : (
+                      <Badge tone={reliability >= 90 ? 'success' : 'warning'}>
+                        Devam: %{reliability}
+                      </Badge>
+                    )}
+                    {missingDocs ? (
+                      <Badge tone="warning">
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        <span>Eksik Evrak Bayrağı</span>
+                      </Badge>
+                    ) : (
+                      <Badge tone="success">Evraklar Tam</Badge>
+                    )}
+                  </div>
+
+                  <p className="font-mono text-xs text-gray-600">{m.worker_phone || '-'}</p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {CHECKLIST_KEYS.map((item) => {
+                      const checked = m.docs_checklist[item.key];
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          disabled={!canManageConfig}
+                          onClick={() =>
+                            updateWorkerMembership(m.id, {
+                              docs_checklist: {
+                                ...m.docs_checklist,
+                                [item.key]: !checked,
+                              },
+                            })
+                          }
+                          className={`min-h-[34px] rounded-md border px-2.5 text-xs font-semibold ${
+                            checked
+                              ? 'border-green-700 bg-green-50 text-green-800'
+                              : 'border-gray-300 bg-white text-gray-500'
+                          }`}
+                        >
+                          {checked ? '✓ ' : ''}
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:w-[460px]">
+                  <select
+                    disabled={!canManageConfig}
+                    value={m.assigned_workspace_id || ''}
+                    onChange={(e) =>
+                      updateWorkerMembership(m.id, {
+                        assigned_workspace_id: e.target.value || null,
+                      })
+                    }
+                    className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
+                  >
+                    <option value="">Fabrika Atanmadı</option>
+                    {workspaces.map((ws) => (
+                      <option key={ws.id} value={ws.id}>
+                        {ws.factory?.name || ws.id}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={m.primary_stop_slug || ''}
+                    onChange={(e) =>
+                      updateWorkerMembership(m.id, {
+                        primary_stop_slug: e.target.value || null,
+                      })
+                    }
+                    className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
+                  >
+                    <option value="">Durak Seçilmedi</option>
+                    {stops.map((st) => (
+                      <option key={st.slug} value={st.slug}>
+                        {st.canonical_name} ({st.district})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={m.assigned_shuttle_route_id || ''}
+                    onChange={(e) =>
+                      updateWorkerMembership(m.id, {
+                        assigned_shuttle_route_id: e.target.value || null,
+                      })
+                    }
+                    className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
+                  >
+                    <option value="">Servis Aracı Atanmadı</option>
+                    {shuttleRoutes.map((sr) => (
+                      <option key={sr.id} value={sr.id}>
+                        {sr.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex gap-2">
+                    {canManageSensitive ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => setInspectMember(m)}
+                      >
+                        <FileText className="h-4 w-4" />
+                        <span>Profil & Belge</span>
+                      </Button>
+                    ) : null}
+                    {canManageConfig ? (
+                      <Button
+                        type="button"
+                        variant={m.status === 'blacklisted' ? 'success' : 'danger'}
+                        onClick={() =>
+                          updateWorkerMembership(m.id, {
+                            status: m.status === 'blacklisted' ? 'active' : 'blacklisted',
+                          })
+                        }
+                        title="Kara Liste İşlemi"
+                      >
+                        <Ban className="h-4 w-4" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* Çalışan Profil & Belge Okuyucu */}
+      <Modal
+        open={Boolean(inspectMember)}
+        title={inspectMember ? `${inspectMember.worker_name} — Kimlik & Belgeler` : ''}
+        onClose={() => {
+          setInspectMember(null);
+          setPreviewDoc(null);
+          setDocError('');
+        }}
+      >
+        {inspectMember ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5 text-sm">
+              <div className="flex justify-between py-1">
+                <span className="text-gray-600">T.C. Kimlik No:</span>
+                <span className="font-mono font-bold text-gray-900">
+                  {inspectMember.worker_tc_kimlik_no || 'Henüz eklenmedi'}
+                </span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-gray-600">Telefon:</span>
+                <span className="font-mono font-semibold text-gray-900">
+                  {inspectMember.worker_phone || '-'}
+                </span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-gray-600">Geç İptal Sayısı:</span>
+                <span className="font-semibold text-gray-900">
+                  {inspectMember.late_cancel_count ?? 0}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">
+                Yüklenen Belgeler ({memberDocs.length})
+              </h3>
+              {memberDocs.length === 0 ? (
+                <p className="text-sm text-gray-600">
+                  Çalışan henüz profiline belge yüklememiş.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {memberDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between rounded-lg border border-gray-200 p-3"
+                    >
+                      <div>
+                        <div className="text-sm font-bold text-gray-900">
+                          {DOC_TYPE_LABELS[doc.doc_type]}
+                        </div>
+                        <div className="text-xs text-gray-500">{doc.file_name}</div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => handleOpenDoc(doc)}
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span>Oku</span>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {docError ? <p className="mt-2 text-sm text-red-700">{docError}</p> : null}
+            </div>
+
+            {previewDoc ? (
+              <div className="rounded-lg border border-slate-300 bg-gray-50 p-3">
+                <div className="mb-2 text-xs font-bold text-gray-700">{previewDoc.title}</div>
+                {previewDoc.mime.includes('pdf') ? (
+                  <iframe
+                    src={previewDoc.url}
+                    title={previewDoc.title}
+                    className="h-80 w-full rounded border border-gray-200 bg-white"
+                  />
+                ) : (
+                  <img
+                    src={previewDoc.url}
+                    alt={previewDoc.title}
+                    className="max-h-80 w-full rounded object-contain"
+                  />
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}

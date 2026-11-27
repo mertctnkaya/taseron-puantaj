@@ -4,6 +4,25 @@ export type HrOrgStatus = 'pending' | 'active' | 'suspended';
 export type StopType = 'specific_stop' | 'general_area' | 'ad_route_only';
 export type StopConfidence = 'verified' | 'uncertain';
 
+export type DocType =
+  | 'adli_sicil'
+  | 'nufus_kayit'
+  | 'kimlik_on'
+  | 'kimlik_arka'
+  | 'saglik_raporu'
+  | 'isg_belgesi'
+  | 'diger';
+
+export type IntentStatus =
+  | 'coming'
+  | 'not_coming'
+  | 'waitlist'
+  | 'late_cancelled'
+  | 'no_response';
+
+export type ActualAttendanceStatus = 'pending' | 'present' | 'absent' | 'half_day' | 'late';
+export type ShiftStatus = 'open' | 'full' | 'closed' | 'locked';
+
 export interface Profile {
   id: string;
   full_name: string;
@@ -15,6 +34,19 @@ export interface Profile {
   is_active: boolean;
   kvkk_accepted_at: string | null;
   created_at: string;
+}
+
+export interface WorkerDocument {
+  id: string;
+  worker_id: string;
+  doc_type: DocType;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  uploaded_at: string;
+  verified_by_hr_id: string | null;
+  verified_at: string | null;
+  demo_data_url?: string;
 }
 
 export interface FactoryShift {
@@ -57,7 +89,7 @@ export interface HrOrganization {
   id: string;
   name: string;
   invite_code: string;
-  requested_doc_types: string[];
+  requested_doc_types: DocType[];
   status: HrOrgStatus;
   created_at: string;
   members?: HrMember[];
@@ -104,6 +136,129 @@ export interface CorridorTemplate {
   sample_plate: string | null;
   time_window: string | null;
   stops: CorridorStopItem[];
+}
+
+export interface ShuttleRouteStop {
+  id: string;
+  route_id: string;
+  stop_slug: string;
+  stop_name: string;
+  stop_order: number;
+  pickup_time: string | null;
+}
+
+export interface ShuttleRoute {
+  id: string;
+  workspace_id: string;
+  name: string;
+  plate_number: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  show_driver_phone_to_workers: boolean;
+  capacity: number;
+  is_active: boolean;
+  stops: ShuttleRouteStop[];
+}
+
+export interface DocsChecklist {
+  kimlik: boolean;
+  sgk: boolean;
+  isg: boolean;
+  saglik: boolean;
+}
+
+export interface HrWorkerMembership {
+  id: string;
+  hr_org_id: string;
+  hr_org_name?: string;
+  worker_id: string;
+  worker_name: string;
+  worker_phone: string | null;
+  worker_email: string | null;
+  worker_tc_kimlik_no?: string | null;
+  assigned_workspace_id: string | null;
+  assigned_factory_name?: string | null;
+  is_currently_active: boolean;
+  primary_stop_slug: string | null;
+  secondary_stop_slug: string | null;
+  custom_stop_text: string | null;
+  assigned_shuttle_route_id: string | null;
+  status: 'active' | 'left' | 'removed' | 'blacklisted';
+  docs_checklist: DocsChecklist;
+  reliability_score?: number;
+  late_cancel_count?: number;
+  joined_at: string;
+}
+
+export interface ShiftInstance {
+  id: string;
+  workspace_id: string;
+  title: string;
+  shift_date: string;
+  planned_start_time: string;
+  planned_end_time: string;
+  actual_start_time: string | null;
+  actual_end_time: string | null;
+  daily_wage_tl: number | null;
+  overtime_hourly_wage_tl: number | null;
+  schedule_note: string | null;
+  cancel_cutoff_at: string;
+  quota: number | null;
+  status: ShiftStatus;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  shift_instance_id: string;
+  worker_id: string;
+  worker_name: string;
+  worker_phone: string | null;
+  stop_slug: string | null;
+  stop_name: string | null;
+  assigned_shuttle_route_id: string | null;
+  intent_status: IntentStatus;
+  intent_reason: string | null;
+  intent_updated_at: string | null;
+  actual_status: ActualAttendanceStatus;
+  worked_start_time: string | null;
+  worked_end_time: string | null;
+  worked_hours: number | null;
+  overtime_hours: number;
+  calculated_wage_tl: number | null;
+  hr_note: string | null;
+}
+
+export interface WorkerAbsence {
+  id: string;
+  workspace_id: string;
+  worker_id: string;
+  start_date: string;
+  end_date: string;
+  reason_category: string;
+  reason_note: string | null;
+  created_at: string;
+}
+
+export interface Announcement {
+  id: string;
+  workspace_id: string;
+  title: string;
+  body: string;
+  is_pinned: boolean;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface StopRequest {
+  id: string;
+  workspace_id: string;
+  requested_by: string;
+  worker_name: string;
+  proposed_name: string;
+  district: string;
+  description: string | null;
+  status: 'pending_hr' | 'approved_workspace' | 'rejected';
+  created_at: string;
 }
 
 export interface WorkerSummary {
