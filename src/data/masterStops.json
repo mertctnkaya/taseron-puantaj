@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27T20:30:04.026Z",
+  "generated_at": "2026-11-30T15:01:44.386Z",
   "stops": [
     {
       "slug": "darica_park_avm_yanan_avm",
@@ -22,13 +22,13 @@
         "darica yanan avm",
         "darica park avm yanan avm"
       ],
-      "unique_worker_count": 4,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Çapraz Kanıtlı): 2020'deki yangından dolayı halk arasında \"Yanan AVM\" olarak anılır. Satı Aygır & Songül Demirci hem Darıca park Avm hem Yanan aveme yazmıştır."
+      "notes": null
     },
     {
       "slug": "darica_mezarlik",
@@ -46,13 +46,13 @@
         "mezarlık duragi",
         "mezarlik duragi"
       ],
-      "unique_worker_count": 4,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Mezarlık",
       "default_corridor": null,
-      "notes": "Doğrulandı (Giriş kapısı şoför güzergâhına göre değişebilir)."
+      "notes": null
     },
     {
       "slug": "darica_keresteciler_farabi_yolu",
@@ -71,13 +71,13 @@
         "farabi yolu keresteciler durağı",
         "darica keresteciler farabi yolu"
       ],
-      "unique_worker_count": 4,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Keresteciler",
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge): Gebze'deki Sağlamlar Kereste ile karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "darica_cevizli_firin",
@@ -99,13 +99,13 @@
         "cevizli fırın darıca",
         "cevizli firin darica"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Çapraz Kanıtlı): Kübra Erdem çaprazıyla S6'daki cevzili birleştirildi."
+      "notes": null
     },
     {
       "slug": "darica_ataturk_caddesi_saglik_ocagi",
@@ -126,13 +126,13 @@
         "Atatürk cad sağlıkocağı",
         "ataturk cad saglikocagi"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Emin Değilim (Tam ASM No): Köksal Demirtaş çaprazıyla S6'daki sağlık ocağı birleştirildi."
+      "notes": null
     },
     {
       "slug": "nenehatun_sefa_dugun_salonu",
@@ -149,20 +149,20 @@
         "darıca sefa düğün salonu",
         "darica sefa dugun salonu"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Battal Gazi Cd. üzerindeki ana hat durağı (Sefa No:18 → Yayla No:93 → Cevizli No:167)."
+      "notes": null
     },
     {
       "slug": "nenehatun_yayla_pastanesi_flormar",
       "canonical_name": "Nenehatun Yayla Pastanesi (Flormar)",
       "city": "Kocaeli",
       "district": "Darıca",
-      "address": "Nenehatun Mah., Battal Gazi Cd. No:93, 41700 Darıca/Kocaeli (Yayla Pasta & Cafe — Kapandı / Flormar yanı)",
+      "address": "Nenehatun Mah., Battal Gazi Cd. No:93, 41700 Darıca/Kocaeli (Flormar yanı)",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJ_WV6VMPfyhQRStHtGm7M78Q",
       "aliases": [
         "yayla",
@@ -174,13 +174,13 @@
         "yayla pastanesi",
         "nenehatun yayla pastanesi flormar"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Çapraz Kanıtlı): İşletme kapalı görünse de durak adı yaşamaya devam ediyor. Elif Ersoy & Firdevs Toprak çaprazıyla S6'daki yayla birleştirildi."
+      "notes": null
     },
     {
       "slug": "nenehatun_tandir_firin",
@@ -197,13 +197,13 @@
         "Nenehatun",
         "nenehatun"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Yasin Ölmez bir gün Nenehatun, ertesi gün nenehatun tandır yazmıştır."
+      "notes": null
     },
     {
       "slug": "emek_mahallesi_cigdem_pastanesi",
@@ -219,13 +219,13 @@
         "emek cigdem pastanesi",
         "emek mahallesi cigdem pastanesi"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "darica_go_petrol_ataturk_caddesi",
@@ -243,13 +243,13 @@
         "darica go petrol",
         "darica go petrol ataturk caddesi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Bölge): Yetgin Akcan çaprazıyla S6'daki go petrol birleştirildi. Marka tabelası değişmiş olabilir (güncel istasyon kontrol edilmeli)."
+      "notes": null
     },
     {
       "slug": "darica_hayvanat_bahcesi",
@@ -263,13 +263,13 @@
         "hayvanat bahcesi",
         "darica hayvanat bahcesi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "darica_eski_ptt",
@@ -284,13 +284,13 @@
         "DARICA /ESKİ PTT",
         "darica eski ptt"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "PTT",
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı: 501 otobüs hattında resmi durak adı Eski PTT olarak geçer."
+      "notes": null
     },
     {
       "slug": "darica_nenehatun_itfaiye",
@@ -305,13 +305,13 @@
         "Darıca itfaiye",
         "darica itfaiye"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "darica_istasyon_shell",
@@ -326,13 +326,13 @@
         "shell",
         "darica istasyon shell"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Shell",
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Çapraz Kanıtlı): Nazar Karademir kesin; Gülşah Topaloğlu 26.11'de Darıca avm, 27.11'de Shell yazmış (hemen yan yana)."
+      "notes": null
     },
     {
       "slug": "darica_adnan_menderes_kultur_merkezi",
@@ -347,13 +347,13 @@
         "Adnan Menderes Kültür Merkezi",
         "darica adnan menderes kultur merkezi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Kültür Merkezi",
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "darica_mezbahane_bim",
@@ -367,13 +367,13 @@
         "mezbane bim",
         "darica mezbahane bim"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge): 506/420 hatlarında Mezbahane / Mezbahane Üstü Darıca Bağlarbaşı'ndadır."
+      "notes": null
     },
     {
       "slug": "darica_tuzla_caddesi_petek_firin_pastanesi",
@@ -390,13 +390,13 @@
         "petek firin",
         "darica tuzla caddesi petek firin pastanesi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Petek Fırın",
       "default_corridor": null,
-      "notes": "Doğrulandı (Hamza Derbas): Hamza Derbas tuzla caddesi petek fırın yazmış (Nenehatun Tuzla Cd. No:230). Not: Sadece petek fırın yazan Leyla Erdemir için Gebze Hacıhalil'deki Petek Fırın Cafe ihtimali de vardır (Emin Değilim)."
+      "notes": null
     },
     {
       "slug": "darica_istasyon_yanan_avm_karsisi_buyuk_hakmar",
@@ -409,13 +409,13 @@
         "DARICA İSTASYON Yanan AVM KARŞISI BÜYÜK HAKMAR",
         "darica istasyon yanan avm karsisi buyuk hakmar"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı (Bölge): Karşı şerit/işletme referansı olduğu için Yanan AVM'den ayrı tutuldu."
+      "notes": null
     },
     {
       "slug": "darica_marmaray",
@@ -428,13 +428,13 @@
         "darıca marmaray",
         "darica marmaray"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "bayramoglu_salman_et",
@@ -448,13 +448,13 @@
         "BAYRAMOĞLU SALMAN ET",
         "bayramoglu salman et"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Mertcan Çetinkaya'nın S7 ve S9 kayıtları birleştirildi."
+      "notes": null
     },
     {
       "slug": "emek_mah_denizyildizlari_ilkogretim_okulu",
@@ -470,13 +470,13 @@
         "denizyildizlari ilkogretim okulu",
         "emek mah denizyildizlari ilkogretim okulu"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge)"
+      "notes": null
     },
     {
       "slug": "darica_asik_veysel_cad_bim_market",
@@ -489,33 +489,33 @@
         "DARICA AŞIK VEYSEL CAD. BİM MARKET",
         "darica asik veysel cad bim market"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim (Şube No): Cadde üzerinde birden fazla BİM şubesi olabilir."
+      "notes": null
     },
     {
       "slug": "darica_istasyon_adnan_menderes_bicir_giyim",
       "canonical_name": "Darıca İstasyon Adnan Menderes Bıcır Giyim",
       "city": "Kocaeli",
       "district": "Darıca",
-      "address": "İstasyon Cd. / Adnan Menderes Cd. civarı, Darıca/Kocaeli (Haritada Bıcır Bebe & Çocuk Dünyası: İstasyon Cd. 470/A)",
+      "address": "İstasyon Cd. / Adnan Menderes Cd. No:470/A, 41700 Darıca/Kocaeli",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Bicir+Giyim+Istasyon+Caddesi+Darica+Kocaeli",
       "aliases": [
         "İSTASYON ADNAN MENDERES BICIR GİYİM ÖNÜNDEN ALINACAK",
         "istasyon adnan menderes bicir giyim onunden alinacak",
         "darica istasyon adnan menderes bicir giyim"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Emin Değilim (Tam Kapı No): Yerel mağaza, S1'de Aşık Veysel BİM (06:45) ile Yanan AVM (06:50) arasında."
+      "notes": null
     },
     {
       "slug": "darica_osmangazi_2_merkez_taksi_duragi",
@@ -529,13 +529,13 @@
         "osmangazi 2 merkez taksi duragi",
         "darica osmangazi 2 merkez taksi duragi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Yakın Eşleşme): \"2. Merkez\" alt durağı haritada Merkez Taksi ile aynı akstadır."
+      "notes": null
     },
     {
       "slug": "darica_osmangazi_isiklari",
@@ -548,13 +548,13 @@
         "Darıca Osmangazi ışıkları",
         "darica osmangazi isiklari"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Kavşak)"
+      "notes": null
     },
     {
       "slug": "darica_bolular_cd_cevre_kuruyemis",
@@ -568,13 +568,13 @@
         "darica bolular cd cevrekuruyemis",
         "darica bolular cd cevre kuruyemis"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Halk arasında eski/yan cadde adıyla (Bolular Cd.) anılıyor; güncel adres Battal Gazi Cd. No:192."
+      "notes": null
     },
     {
       "slug": "darica_saat_kulesi",
@@ -588,13 +588,13 @@
         "saat kulesi darica",
         "darica saat kulesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge): Osmangazi Saat Kulesi veya Darıca Merkez Meydan Saat Kulesi olabilir (Emin Değilim)."
+      "notes": null
     },
     {
       "slug": "darica_cinar_durak",
@@ -608,13 +608,13 @@
         "cinar durak darica",
         "darica cinar durak"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Çınar",
       "default_corridor": null,
-      "notes": "Emin Değilim: Çayırova Özgürlük'teki Çınar Market ile karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "darica_aslanturk_koleji_onu",
@@ -628,13 +628,13 @@
         "ataturk caddesi aslanturk koleji onu",
         "darica aslanturk koleji onu"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Adı Değişmiş): Aslantürk Koleji kalıcı olarak kapandı, yerine Özel Tuğba Öztürk Koleji açıldı; eski adıyla durak olarak kullanılıyor."
+      "notes": null
     },
     {
       "slug": "durak_bufe_darica_hatti",
@@ -649,13 +649,13 @@
         "Durak Büfe",
         "durak bufe darica hatti"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Shell",
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Güzergâh İpuçlu): S6'da beşevler (08:50) → durak büfe (09:00) → istasyon shell (09:00) hattında; Çayırova Özgürlük'teki Durak Büfe ile karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "darica_kastel_castel",
@@ -670,13 +670,13 @@
         "castel",
         "darica kastel castel"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Bayramoğlu girişinde çok bilinen site/tatil köyü durağı."
+      "notes": null
     },
     {
       "slug": "darica_ozturk_firin",
@@ -690,13 +690,13 @@
         "ozturk firin",
         "darica ozturk firin"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Ebubekir Tan tarafından S7'de yazıldı; S6'daki ozçelik ile birleştirilmedi."
+      "notes": null
     },
     {
       "slug": "ozcelik_darica_hatti",
@@ -710,13 +710,13 @@
         "ozcelik",
         "ozcelik darica hatti"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Emin Değilim: Ebubekir Tan için S6'da yazılmış; Öztürk fırın ile birleştirilmedi."
+      "notes": null
     },
     {
       "slug": "darica_gebze_siniri_besevler_tunelustu_taksi",
@@ -733,13 +733,13 @@
         "besevler tunelustu taksi",
         "darica gebze siniri besevler tunelustu taksi"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 1 – Darıca Ana Ekseni",
-      "notes": "Doğrulandı (Sınır Noktası): İdari olarak Gebze Barış Mah. sınırında ama S6'da Darıca aracının (41 P 5993, 08:50) ilk durağı ve S7'de yönetici Beşevler darıcayü diye belirtmiş. Ennur Usta çaprazıyla birleştirildi."
+      "notes": null
     },
     {
       "slug": "gebze_gamze_kuruyemis",
@@ -759,13 +759,13 @@
         "Gamze kuru yemiş",
         "gamze kuru yemis"
       ],
-      "unique_worker_count": 13,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
-      "notes": "Doğrulandı (Ana Hub): En yoğun 2. durak (459+ yorumlu ana referans noktası)."
+      "notes": null
     },
     {
       "slug": "gebze_esref_bitlis_parki_ve_a101",
@@ -791,20 +791,20 @@
         "gaziler mahallesi esref bitlis parki",
         "gebze esref bitlis parki ve a101"
       ],
-      "unique_worker_count": 8,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı (Ana Hub): Park İnönü/Gaziler sınırındadır; çalışanlar çoğunlukla Gaziler Mah. diye yazar."
+      "notes": null
     },
     {
       "slug": "gebze_macka_market",
       "canonical_name": "Gebze Maçka Market",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Mustafapaşa Mah., Şht. Yılmaz Argon Cd., 41400 Gebze/Kocaeli (Maçka Market — Kalıcı olarak kapandı)",
+      "address": "Mustafapaşa Mah., Şht. Yılmaz Argon Cd., 41400 Gebze/Kocaeli",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJN_3MPH4gyxQRt72kdLaHjbQ",
       "aliases": [
         "GEBZE /MAÇKA MARKET",
@@ -814,13 +814,13 @@
         "Gebze maçka market",
         "Gebze, Maçka Market"
       ],
-      "unique_worker_count": 8,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Kapalı İşletme / Aktif Durak): 6 isimli + 2 isimsiz numara. Haritada kalıcı kapalı görünse de Şht. Yılmaz Argon Cd. üzerindeki en popüler servis durağıdır. (Not: Çayırova Yeni Mah.'de ayrıca Maçka Gıda vardır.)"
+      "notes": null
     },
     {
       "slug": "gebze_ucel_firin",
@@ -834,13 +834,13 @@
         "gebze ucel firin",
         "GEBZE ÜÇEL FIRIN"
       ],
-      "unique_worker_count": 6,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Ana Şube): Mustafapaşa (Muammer Aksoy Cd. No:16) ve Mimar Sinan (38. Sk. No:8/A) şubeleri de mevcuttur; en büyük merkez durak Gaziler Issıkgöl şubesidir."
+      "notes": null
     },
     {
       "slug": "gebze_nilufer_eczanesi",
@@ -861,13 +861,13 @@
         "Gebze nilüfer eczanesi",
         "gebze nilufer eczanesi"
       ],
-      "unique_worker_count": 6,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "beylikbagi_kadir_bakkal",
@@ -883,13 +883,13 @@
         "beylikbagi kadir bakkal",
         "KADİR BAKKAL"
       ],
-      "unique_worker_count": 5,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: 4 isimli + 1 isimsiz numara. Beylikbağı hattının ana duraklarından."
+      "notes": null
     },
     {
       "slug": "gebze_kosklucesme_parki",
@@ -908,13 +908,13 @@
         "kosklucesme parki",
         "Köşklü Çeşme Parkı"
       ],
-      "unique_worker_count": 4,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_develi_duragi_donerci_celal_usta",
@@ -936,13 +936,13 @@
         "celal usta duragi",
         "gebze develi duragi donerci celal usta"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Emine Sunar & Derya Çelik iki ifadeyi birlikte kullanmış."
+      "notes": null
     },
     {
       "slug": "beylikbagi_sari_cami",
@@ -964,13 +964,13 @@
         "SARİ CAMİİ",
         "sari camii"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Mustafa Suna'nın önceki beylikbagi mesajı çaprazla birleştirildi."
+      "notes": null
     },
     {
       "slug": "beylikbagi_yildiz_cami",
@@ -989,13 +989,13 @@
         "yildiz camii beylikbagi",
         "beylikbagi yildiz cami"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: S3'te kadir bakkal (09:00) → yıldız cami (09:10) → mahsuni (09:10)."
+      "notes": null
     },
     {
       "slug": "beylikbagi_ahmet_pembegullu_kultur_merkezi",
@@ -1013,13 +1013,13 @@
         "ahmet pembegullu kultur merkezi beylikbagi",
         "beylikbagi ahmet pembegullu kultur merkezi"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Kültür Merkezi",
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_arapcesme_hertat",
@@ -1036,13 +1036,13 @@
         "arapçeşme hertat",
         "gebze arapcesme hertat"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "beylikbagi_osmanaga_parki",
@@ -1060,13 +1060,13 @@
         "osmanaga parki",
         "beylikbagi osmanaga parki"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: S3'te yıldız bakkal (08:45) → osman ağa parkı (08:50) → eyüp cami (09:00)."
+      "notes": null
     },
     {
       "slug": "beylikbagi_eyup_cami",
@@ -1082,13 +1082,13 @@
         "eyup cami",
         "beylikbagi eyup cami"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "adem_yavuz_kapali_pazar_atm_trafo",
@@ -1112,13 +1112,13 @@
         "adem yavuz kapall pazar atm",
         "adem yavuz kapali pazar atm trafo"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Çınar",
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: Selami Çınar 17.06'da yanındaki 1 kişi (Abdullah) için de teyit vermiştir (+1 ek yolcu)."
+      "notes": null
     },
     {
       "slug": "gebze_zehra_market",
@@ -1132,13 +1132,13 @@
         "Zehra market",
         "gebze zehra market"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Çınar",
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te emkay (09:20) → zehra market (09:20) → çınar market (09:20) → adem yavuz kapalı Pazar (09:30)."
+      "notes": null
     },
     {
       "slug": "gebze_ticaret_odasi",
@@ -1152,13 +1152,13 @@
         "ticaret odasi",
         "gebze ticaret odasi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_belediye",
@@ -1171,13 +1171,13 @@
         "Gebze belediye",
         "gebze belediye"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim (Hangi Bina): Yeni hizmet binası mı eski meydan binası mı güzergâha göre değişir."
+      "notes": null
     },
     {
       "slug": "gebze_kavak_eczanesi",
@@ -1192,13 +1192,13 @@
         "kavak eczanesi",
         "gebze kavak eczanesi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı (Çapraz Kanıtlı): S4 (kavak) + S7 (Kavak eczanesi) çaprazıyla birleştirildi."
+      "notes": null
     },
     {
       "slug": "gebze_darica_siniri_avsar_oto",
@@ -1212,13 +1212,13 @@
         "darica avsar oto",
         "gebze darica siniri avsar oto"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Listede DARICA /AVŞAR OTO yazılmış; haritada İstasyon Mah. (Gebze/Darıca sınırı) adresindedir."
+      "notes": null
     },
     {
       "slug": "kirazpinar_emlak_konutlari_2_etap_5800_ada",
@@ -1231,13 +1231,13 @@
         "KİRAZPINAR EMLAK KONUTLARI 2. ETAP 5800 ADA",
         "kirazpinar emlak konutlari 2 etap 5800 ada"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "kirazpinar_sec_market",
@@ -1250,13 +1250,13 @@
         "KİRAZPINAR SEÇ MARKET",
         "kirazpinar sec market"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Emin Değilim (Tam Sokak)"
+      "notes": null
     },
     {
       "slug": "kirazpinar_yeni_toki_kamyon_garajina_varmadan",
@@ -1269,13 +1269,13 @@
         "KİRAZPINAR YENİ TOKİ KAMYON GARAJINA VARMADAN",
         "kirazpinar yeni toki kamyon garajina varmadan"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "TOKİ",
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı (Bölge)"
+      "notes": null
     },
     {
       "slug": "kirazpinar_kent_konut_karsisi",
@@ -1288,13 +1288,13 @@
         "KİRAZPINAR KENT KONUT KARŞISI",
         "kirazpinar kent konut karsisi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı (Bölge)"
+      "notes": null
     },
     {
       "slug": "gebze_millet_bahcesi_cetin_cetinkaya_market_sultan_orhan",
@@ -1308,13 +1308,13 @@
         "gebze milliyet bahcesi cetin market sultan orhan",
         "gebze millet bahcesi cetin cetinkaya market sultan orhan"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Yazım Düzeltmesi): Orijinalde MİLLİYET ve ÇETİN yazılmış; gerçek adı Çetinkaya Market Sultan Orhan olma ihtimali çok yüksek (Emin Değilim)."
+      "notes": null
     },
     {
       "slug": "gebze_millet_bahcesi_asagi_kackar",
@@ -1328,13 +1328,13 @@
         "millet bahcesi asagi kackar",
         "gebze millet bahcesi asagi kackar"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_istasyon_saglamlar_kereste",
@@ -1347,13 +1347,13 @@
         "GEBZE İSTASYON SAĞLAMLAR KERESTE",
         "gebze istasyon saglamlar kereste"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Keresteciler",
       "default_corridor": "Hat 5 – Darıca / Gebze / Kirazpınar Uzun Hat",
-      "notes": "Doğrulandı: Darıca Keresteciler durağıyla karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "gebze_sarkuysan_lisesi",
@@ -1369,13 +1369,13 @@
         "Sarkuysan lisesi",
         "gebze sarkuysan lisesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 4 – Gebze Merkez / Köşklüçeşme Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_center",
@@ -1388,13 +1388,13 @@
         "GEBZE CENTER",
         "gebze center"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_eskihisar_gobek",
@@ -1408,13 +1408,13 @@
         "eskihisar gobek",
         "gebze eskihisar gobek"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_mamikler_kunefe",
@@ -1428,13 +1428,13 @@
         "mamikler kunefe gebze",
         "gebze mamikler kunefe"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Ana Şube): Osman Yılmaz 607/1. Sk. No:38'de de 2. şubesi mevcut."
+      "notes": null
     },
     {
       "slug": "gebze_baris_mahallesi_taksi_duragi",
@@ -1448,13 +1448,13 @@
         "baris mahallesi taksi duragi",
         "gebze baris mahallesi taksi duragi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim (Tam Sokak)"
+      "notes": null
     },
     {
       "slug": "gebze_mezarligi",
@@ -1467,13 +1467,13 @@
         "Gebze mezarlığı",
         "gebze mezarligi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Mezarlık",
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge): Zemine Bircan için sadece ilk gün yazılmış, sonra taş fırın olarak güncellenmiş."
+      "notes": null
     },
     {
       "slug": "beylikbagi_altun_bufe",
@@ -1486,13 +1486,13 @@
         "beylikbağı Altun büfe",
         "beylikbagi altun bufe"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "beylikbagi_yildiz_bakkal",
@@ -1506,13 +1506,13 @@
         "yildiz bakkal",
         "beylikbagi yildiz bakkal"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: S3 güzergâh sırasıyla (08:45, Osmanağa Parkı öncesi) birebir uyumlu."
+      "notes": null
     },
     {
       "slug": "beylikbagi_adem_yavuz_mahsuni_asik_mahsuni_serif_parki",
@@ -1525,13 +1525,13 @@
         "mahsuni",
         "beylikbagi adem yavuz mahsuni asik mahsuni serif parki"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te yıldız cami (09:10) → mahsuni (09:10) → emkay (09:20) hattında."
+      "notes": null
     },
     {
       "slug": "beylikbagi_mimar_sinan",
@@ -1544,13 +1544,13 @@
         "BEYLİKBAĞI/MİMAR SİNAN",
         "beylikbagi mimar sinan"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Mahalle): Spesifik durak noktası belirtilmemiş."
+      "notes": null
     },
     {
       "slug": "mutlukent_migros_jet",
@@ -1563,13 +1563,13 @@
         "MUTLUKENT/ MİGROS JET",
         "mutlukent migros jet"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge)"
+      "notes": null
     },
     {
       "slug": "gebze_istasyon_demirtas_opet_duragi",
@@ -1583,13 +1583,13 @@
         "demirtas opet duragi",
         "gebze istasyon demirtas opet duragi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Opet",
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_kosklucesme_daldaban_opet",
@@ -1602,13 +1602,13 @@
         "daldaban opet",
         "gebze kosklucesme daldaban opet"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Opet",
       "default_corridor": null,
-      "notes": "Doğrulandı: Daldaban Parkı (530/2. Sk.) 200 m mesafesinde olduğu için halk arasında \"Daldaban Opet\" olarak bilinir."
+      "notes": null
     },
     {
       "slug": "gebze_nazli_eczanesi",
@@ -1622,13 +1622,13 @@
         "nazli eczanesi",
         "gebze nazli eczanesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_alemdar_koprusu_e5_yanyol",
@@ -1642,13 +1642,13 @@
         "alemdar koprusu",
         "gebze alemdar koprusu e5 yanyol"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "gebze_inonu_shell",
@@ -1663,13 +1663,13 @@
         "İnönü shell",
         "gebze inonu shell"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Shell",
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Emin Değilim (Şube): S4'te eşref bitlis (09:20) → inönü shell (09:20) → kavak (09:30) sırasında; Güzeller/İnönü Shell ile uyumlu."
+      "notes": null
     },
     {
       "slug": "adem_yavuz_cayirova_class",
@@ -1683,13 +1683,13 @@
         "cayirova class",
         "adem yavuz cayirova class"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Emin Değilim (Şube Seçimi): S3'te adem yavuz kapalı Pazar (09:30) → çayırova class (09:30) sırasında olduğundan Adem Yavuz'daki Class (Yeni Bağdat Cd. No:36) olma ihtimali çok yüksek; Çayırova Cumhuriyet'teki Class-Güner Petrol de alternatif."
+      "notes": null
     },
     {
       "slug": "gebze_teknik_universitesi_gtu",
@@ -1705,13 +1705,13 @@
         "GTÜ",
         "gebze teknik universitesi gtu"
       ],
-      "unique_worker_count": 15,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (En Yoğun Durak): Genellikle ana kapı / Marmaray girişi veya KYK yurtları önü."
+      "notes": null
     },
     {
       "slug": "cayirova_eski_fevzi_cakmak_hakmar_durak_bufe",
@@ -1734,13 +1734,13 @@
         "fevzi cakmak hakmar",
         "cayirova eski fevzi cakmak hakmar durak bufe"
       ],
-      "unique_worker_count": 5,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Durak Büfe",
       "default_corridor": null,
-      "notes": "Doğrulandı (Bölge): 4 isimli + 1 isimsiz numara. Özgürlük Mah.'nin eski adı Fevzi Çakmak'tır."
+      "notes": null
     },
     {
       "slug": "toki_muhtemelen_sekerpinar_toki",
@@ -1754,13 +1754,13 @@
         "Toki",
         "toki muhtemelen sekerpinar toki"
       ],
-      "unique_worker_count": 5,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "TOKİ",
       "default_corridor": null,
-      "notes": "Emin Değilim: S2'de 09:40 (10:00 OPLOG Şekerpınar vardiyasının son durağı) ve Fatma Demirci'nin ertesi gün sekerpinar yazması Şekerpınar TOKİ'yi işaret ediyor; ancak sekerpinar ile birleştirilmedi."
+      "notes": null
     },
     {
       "slug": "cayirova_emkay_petrol",
@@ -1775,13 +1775,13 @@
         "emkay petrol",
         "cayirova emkay petrol"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı: Gebze–Çayırova sınırında Ragıp Demirkol Blv. No:2'de yer alır; eski adıyla Emkay Petrol olarak anılır."
+      "notes": null
     },
     {
       "slug": "cayirova_akse_sapagi",
@@ -1797,13 +1797,13 @@
         "akse sapağı",
         "cayirova akse sapagi"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: 2 isimli + 1 isimsiz numara."
+      "notes": null
     },
     {
       "slug": "cayirova_karakol",
@@ -1820,13 +1820,13 @@
         "Çayırova karakol",
         "karakol"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: İdris Emre Bitirgiç bu durakla Duman Kardeşler arasında dönüşümlü yazmıştır."
+      "notes": null
     },
     {
       "slug": "cayirova_duman_kardesler",
@@ -1842,13 +1842,13 @@
         "cayirova duman kardesler",
         "Çayırova duman kardeşler"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Çayırova Karakolu'na çok yakın. (Akse Muammer Aksoy Cd.'de 2. şubesi vardır.)"
+      "notes": null
     },
     {
       "slug": "cayirova_yenimahalle_taksi_duragi",
@@ -1866,13 +1866,13 @@
         "Yeni mahalle taksi durağı",
         "cayirova yenimahalle taksi duragi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "cayirova_cagdaskent_taksi_duragi",
@@ -1890,13 +1890,13 @@
         "cagdas taksi duragi",
         "cayirova cagdaskent taksi duragi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Doğrulandı: Abdullah Özdemir'in çağdaş taksi duragı yazımı S4 çaprazıyla birleştirildi."
+      "notes": null
     },
     {
       "slug": "cayirova_cinar_market",
@@ -1911,13 +1911,13 @@
         "Çınar Market",
         "cayirova cinar market"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Çınar",
       "default_corridor": "Hat 2 – Beylikbağı / Adem Yavuz / Çayırova Ekseni",
-      "notes": "Doğrulandı (Güzergâh Uyumlu): S3'te zehra market (09:20) → çınar market (09:20) → adem yavuz kapalı Pazar (09:30) hattındadır. Darıca Çınar durak ile karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "cayirova_necmettin_erbakan_kultur_merkezi",
@@ -1931,13 +1931,13 @@
         "necmettin erbakan kultur merkezi",
         "cayirova necmettin erbakan kultur merkezi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Kültür Merkezi",
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "cayirova_gul_pastanesi",
@@ -1950,13 +1950,13 @@
         "ÇAYIROVA /GÜL PASTANESİ",
         "cayirova gul pastanesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Yakın Eşleşme): Cumhuriyet Namık Kemal Cd. 53E'de de Baniçkam (Gül Pastanesi) vardır."
+      "notes": null
     },
     {
       "slug": "cayirova_akse_cami",
@@ -1973,13 +1973,13 @@
         "akse mahallesi",
         "cayirova akse cami"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı: Eyüp Yürektürk'ün 17.07'deki Akse Mahallesi mesajı çaprazla birleştirildi."
+      "notes": null
     },
     {
       "slug": "cayirova_akse_mezarligi",
@@ -1993,13 +1993,13 @@
         "akse mezarligi",
         "cayirova akse mezarligi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Mezarlık",
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "cayirova_selale_park_taksi_duragi",
@@ -2013,13 +2013,13 @@
         "selale park taksi duragi onu",
         "cayirova selale park taksi duragi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı"
+      "notes": null
     },
     {
       "slug": "emkay_ustu_ragip_demirkol_kavsagi",
@@ -2032,13 +2032,13 @@
         "emkay üstü ragıp demirkol kavşağı",
         "emkay ustu ragip demirkol kavsagi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Kavşak)"
+      "notes": null
     },
     {
       "slug": "cayirova_mcdonald_s_koprusu",
@@ -2052,137 +2052,137 @@
         "mcdonald s koprusu",
         "cayirova mcdonald s koprusu"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "verified",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Doğrulandı (Yerel Mevki): Çayırova'da bilinen E5 üst geçit noktası."
+      "notes": null
     },
     {
       "slug": "sir_market_muhtemelen_cayirova_ozgurluk",
       "canonical_name": "Sır Market (Muhtemelen Çayırova Özgürlük)",
       "city": "Kocaeli",
       "district": "Çayırova",
-      "address": "Özgürlük Mah., Mehmet Akif Ersoy Cd. No:60, 41420 Çayırova/Kocaeli (Haritada \"Sir\" olarak kayıtlı)",
+      "address": "Özgürlük Mah., Mehmet Akif Ersoy Cd. No:60, 41420 Çayırova/Kocaeli",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJx68RrhjfyhQRP_1LusiQtw0",
       "aliases": [
         "sır market",
         "sir market",
         "sir market muhtemelen cayirova ozgurluk"
       ],
-      "unique_worker_count": 3,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim: 3 kişi (Yasin Aslan, Gökçe Çelik, Neslihan Çelik) ilçe yazmadan paylaşmış; haritada Özgürlük Mah.'deki \"Sir\" ile eşleşiyor ama doğrulanmalı."
+      "notes": null
     },
     {
       "slug": "bizim_market",
       "canonical_name": "Bizim Market",
       "city": "Kocaeli",
       "district": "Darıca",
-      "address": "Çapraz İpucu (S9): Emirhan Karakuş ertesi gün Çınar durak darıca yazmış ⇒ Darıca bölgesi muhtemel",
+      "address": "Darıca Merkez / Çınaraltı civarı (Şube netleştirilmeli)",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Bizim+Market+Darica+Kocaeli",
       "aliases": [
         "BİZİM MARKET",
         "bizim market"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim: Şube doğrulanmalı."
+      "notes": null
     },
     {
       "slug": "opet_sube_belirsiz",
       "canonical_name": "Opet (Şube Belirsiz)",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Güzergâh İpucu (S3): opet (08:45) → yıldız bakkal (08:45) → osman ağa parkı (08:50) ⇒ Gebze Beylikbağı / Cumhuriyet (2252. Sk. No:10 veya Göksay Petrol)",
+      "address": "Beylikbağı / Cumhuriyet Mah., 2252. Sk. No:10 civarı, 41400 Gebze/Kocaeli",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJv_1QP1LeyhQRlJJIXr6wU30",
       "aliases": [
         "opet",
         "opet sube belirsiz"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Opet",
       "default_corridor": null,
-      "notes": "Emin Değilim: Ayşe Seçkin S7'de Ahmetpembegüllü kültür merkezi yazmıştır."
+      "notes": null
     },
     {
       "slug": "ptt_sube_belirsiz",
       "canonical_name": "PTT (Şube Belirsiz)",
       "city": "Kocaeli",
       "district": "Darıca",
-      "address": "Güzergâh İpucu (S4): ptt (08:50) → kültür merkezi (08:50) → yeni mahalle taksi (09:00) ⇒ Çayırova PTT ihtimali çok yüksek",
+      "address": "Çayırova / Darıca PTT Şubesi (Şube netleştirilmeli)",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=PTT+Yenimahalle+Cayirova+Kocaeli",
       "aliases": [
         "ptt",
         "ptt sube belirsiz"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "PTT",
       "default_corridor": null,
-      "notes": "Emin Değilim: Darıca Eski PTT ile karıştırılmamalı."
+      "notes": null
     },
     {
       "slug": "kultur_merkezi_hangisi_belirsiz",
       "canonical_name": "Kültür Merkezi (Hangisi Belirsiz)",
       "city": "Kocaeli",
       "district": "Çayırova",
-      "address": "Güzergâh İpucu (S4): ptt (08:50) → kültür merkezi (08:50) → yeni mahalle taksi (09:00) ⇒ Çayırova Prof. Dr. Necmettin Erbakan Kültür Merkezi ihtimali çok yüksek",
+      "address": "Çayırova Prof. Dr. Necmettin Erbakan Kültür Merkezi civarı (Şube netleştirilmeli)",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJm0vpj_7eyhQRPFvORuZbmZg",
       "aliases": [
         "kültür merkezi",
         "kultur merkezi",
         "kultur merkezi hangisi belirsiz"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Kültür Merkezi",
       "default_corridor": null,
-      "notes": "Emin Değilim: Bölgede 3 farklı kültür merkezi var (Necmettin Erbakan, Ahmet Pembegüllü, Adnan Menderes)."
+      "notes": null
     },
     {
       "slug": "peynirci_baba_sube_belirsiz",
       "canonical_name": "Peynirci Baba (Şube Belirsiz)",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Çapraz İpucu (S5): Elif Kızılkaya S5'te gamze kuruyemiş (Gebze) durağındadır ⇒ Gebze Merkez şubesi muhtemel",
+      "address": "Gebze Merkez Peynirci Baba Şubesi (Şube netleştirilmeli)",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Peynirci+Baba+Gebze+Kocaeli",
       "aliases": [
         "Peynirci baba",
         "peynirci baba",
         "peynirci baba sube belirsiz"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim: Birden fazla şube mevcut."
+      "notes": null
     },
     {
       "slug": "tas_firin",
       "canonical_name": "Taş Fırın",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Çapraz İpucu (S10): Zemine Bircan için 21.07'de Gebze mezarlığı yazılmış ⇒ Mustafapaşa Yeni Bağdat Cd. No:525 (41 TAŞ FIRIN) veya Tatlıkuyu (Taş fırın simitçi) muhtemel",
+      "address": "Mustafapaşa Mah., Yeni Bağdat Cd. No:525 veya Tatlıkuyu, 41400 Gebze/Kocaeli",
       "maps_url": "https://www.google.com/maps/place//data=!4m2!3m1!19sChIJiX8nVQAhyxQRrlrEd5bEJYY",
       "aliases": [
         "tasfirin",
@@ -2192,20 +2192,20 @@
         "taşfirin duragim",
         "tasfirin duragim"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "specific_stop",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Emin Değilim: Aynı adlı birden fazla fırın/şube var."
+      "notes": null
     },
     {
       "slug": "ataturk_mahallesi",
       "canonical_name": "Atatürk Mahallesi",
       "city": "Kocaeli",
       "district": "Çayırova",
-      "address": "Çayırova (S4'te yeni mahalle taksi → atatürk mh → çağdaşkent taksi sırasında)",
+      "address": "Atatürk Mah., 41420 Çayırova/Kocaeli",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Ataturk+Mahallesi+Cayirova+Kocaeli",
       "aliases": [
         "atatürk mh",
@@ -2213,32 +2213,32 @@
         "Atatürk mahallesi",
         "ataturk mahallesi"
       ],
-      "unique_worker_count": 2,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": "Hat 3 – Çayırova / Gaziler / Kavak Ekseni",
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Çayırova (S4'te yeni mahalle taksi → atatürk mh → çağdaşkent taksi sırasında)"
+      "notes": null
     },
     {
       "slug": "baris_mahallesi",
       "canonical_name": "Barış Mahallesi",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Gebze (Koşuyolu / Dr. Zeki Acar Cd. ekseninde bilinen merkez durak kastedilir, spesifik ad yazılmamış)",
+      "address": "Barış Mah., Koşuyolu / Dr. Zeki Acar Cd. civarı, 41400 Gebze/Kocaeli",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Baris+Mahallesi+Gebze+Kocaeli",
       "aliases": [
         "Barış mahallesi",
         "baris mahallesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": null,
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (Koşuyolu / Dr. Zeki Acar Cd. ekseninde bilinen merkez durak kastedilir, spesifik ad yazılmamış)"
+      "notes": null
     },
     {
       "slug": "sultan_orhan_mahallesi",
@@ -2252,71 +2252,71 @@
         "gebze sultan orhan mah",
         "sultan orhan mahallesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": null,
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (Millet Bahçesi / İlyasbey Cd. / Yeni Bağdat Cd. civarı)"
+      "notes": null
     },
     {
       "slug": "inonu_mahallesi",
       "canonical_name": "İnönü Mahallesi",
       "city": "Kocaeli",
       "district": "Gebze",
-      "address": "Gebze (muhtemel; S9 gece servisinde ESKİHİSAR GÖBEK 23:25 → İNÖNÜ MAH 23:30) – Emin Değilim",
+      "address": "İnönü Mah., 41400 Gebze/Kocaeli",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Inonu+Mahallesi+Gebze+Kocaeli",
       "aliases": [
         "İNÖNÜ MAH",
         "inonu mah",
         "inonu mahallesi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "uncertain",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": null,
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Gebze (muhtemel; S9 gece servisinde ESKİHİSAR GÖBEK 23:25 → İNÖNÜ MAH 23:30) – Emin Değilim"
+      "notes": null
     },
     {
       "slug": "sekerpinar",
       "canonical_name": "Şekerpınar",
       "city": "Kocaeli",
       "district": "Çayırova",
-      "address": "Çayırova (Fatma Demirci bir gün önce Toki yazmış; kesin teyit olmadığı için birleştirilmedi)",
+      "address": "Şekerpınar Mah., 41420 Çayırova/Kocaeli",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Sekerpinar+Cayirova+Kocaeli",
       "aliases": [
         "sekerpinar"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": null,
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Çayırova (Fatma Demirci bir gün önce Toki yazmış; kesin teyit olmadığı için birleştirilmedi)"
+      "notes": null
     },
     {
       "slug": "korfez_bolge_disi",
       "canonical_name": "Körfez (Bölge Dışı)",
       "city": "Kocaeli",
       "district": "Darıca",
-      "address": "Körfez / Kocaeli (Darıca–Gebze–Çayırova dışı kayıt; Zenur Akat)",
+      "address": "Körfez / Kocaeli (Bölge dışı)",
       "maps_url": "https://www.google.com/maps/search/?api=1&query=Korfez+Kocaeli",
       "aliases": [
         "KÖRFEZ",
         "korfez",
         "korfez bolge disi"
       ],
-      "unique_worker_count": 1,
+      "unique_worker_count": 0,
       "stop_type": "general_area",
       "confidence": "verified",
       "is_ambiguous": true,
       "ambiguity_group": "Genel Bölge",
       "default_corridor": null,
-      "notes": "Genel Mahalle – Spesifik Durak Teyidi Gerekli. Körfez / Kocaeli (Darıca–Gebze–Çayırova dışı kayıt; Zenur Akat)"
+      "notes": null
     },
     {
       "slug": "gebze_yeni_adliye",
@@ -2336,7 +2336,7 @@
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak."
+      "notes": null
     },
     {
       "slug": "gebze_yenikent",
@@ -2355,7 +2355,7 @@
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak."
+      "notes": null
     },
     {
       "slug": "tuzla_sifa_mahallesi",
@@ -2376,7 +2376,7 @@
       "is_ambiguous": false,
       "ambiguity_group": null,
       "default_corridor": null,
-      "notes": "Resmi İK ilanlarında (Desensan Çayırova – Şifa hattı) yer alan sınır durağı."
+      "notes": null
     }
   ],
   "corridors": [

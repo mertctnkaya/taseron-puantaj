@@ -42,3 +42,8 @@ PROJE_PLANI.md
 proje_plani.md
 dar_ca_gebze_ay_rova_servis_duraklar_envanteri.md
 durak_envanter.md
+
+# Local Seed & Test Scripts
+supabase/seed-founder.mjs
+supabase/seed-*.local.*
+scripts/tmp-*

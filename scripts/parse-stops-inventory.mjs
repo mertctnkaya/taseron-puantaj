@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const mdPath = path.join(rootDir, 'dar_ca_gebze_ay_rova_servis_duraklar_envanteri.md');
+const primaryMdPath = path.join(rootDir, 'durak_envanter.md');
+const legacyMdPath = path.join(rootDir, 'dar_ca_gebze_ay_rova_servis_duraklar_envanteri.md');
+const mdPath = fs.existsSync(primaryMdPath) ? primaryMdPath : legacyMdPath;
 const jsonOutPath = path.join(rootDir, 'src', 'data', 'masterStops.json');
 const sqlOutPath = path.join(rootDir, 'supabase', 'migrations', '0003_seed_master_stops.sql');
 
@@ -181,13 +183,13 @@ function main() {
         address,
         maps_url: mapsUrl,
         aliases,
-        unique_worker_count: uniqueWorkerCount,
+        unique_worker_count: 0,
         stop_type: sec.stopType,
         confidence: isUncertain ? 'uncertain' : 'verified',
         is_ambiguous: Boolean(ambiguityGroup) || sec.key.startsWith('2.4'),
         ambiguity_group: ambiguityGroup,
         default_corridor: null,
-        notes,
+        notes: null,
       });
     }
   }
@@ -198,7 +200,6 @@ function main() {
     const canonicalName = stripMd(cols[0]);
     if (!canonicalName) continue;
     const aliases = extractBacktickAliases(cols[1], canonicalName);
-    const uniqueWorkerCount = parseIntCell(cols[2]);
     const districtNote = stripMd(cols[3]);
     const mapsUrl = extractMapsUrl(cols[4]);
     const district = detectDistrict(canonicalName, districtNote, 'Belirsiz');
@@ -211,13 +212,13 @@ function main() {
       address: districtNote,
       maps_url: mapsUrl,
       aliases,
-      unique_worker_count: uniqueWorkerCount,
+      unique_worker_count: 0,
       stop_type: 'general_area',
       confidence: /Emin Değilim/i.test(districtNote) ? 'uncertain' : 'verified',
       is_ambiguous: true,
       ambiguity_group: 'Genel Bölge',
       default_corridor: null,
-      notes: 'Genel Mahalle – Spesifik Durak Teyidi Gerekli. ' + districtNote,
+      notes: null,
     });
   }
 
@@ -229,7 +230,6 @@ function main() {
       address: 'Güzeller / Sultan Orhan Mah., Gebze Adliye Sarayı, 41400 Gebze/Kocaeli',
       maps_url: 'https://www.google.com/maps/search/?api=1&query=Gebze+Adliye+Sarayi+Kocaeli',
       aliases: ['yeni adliye', 'gebze yeni adliye', 'adliye'],
-      notes: 'Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak.',
     },
     {
       canonical_name: 'Gebze Yenikent',
@@ -237,7 +237,6 @@ function main() {
       address: 'Yenikent Mah., 41400 Gebze/Kocaeli',
       maps_url: 'https://www.google.com/maps/search/?api=1&query=Yenikent+Mahallesi+Gebze+Kocaeli',
       aliases: ['yenikent', 'gebze yenikent'],
-      notes: 'Resmi İK ilan güzergâhında (Desensan 20.08.2026) yer alan ek durak.',
     },
     {
       canonical_name: 'Tuzla Şifa Mahallesi',
@@ -245,7 +244,6 @@ function main() {
       address: 'Şifa Mah., Tuzla/İstanbul (Çayırova–Şifa sınırı)',
       maps_url: 'https://www.google.com/maps/search/?api=1&query=Sifa+Mahallesi+Tuzla+Istanbul',
       aliases: ['sifa', 'şifa', 'sifa mahallesi', 'tuzla sifa'],
-      notes: 'Resmi İK ilanlarında (Desensan Çayırova – Şifa hattı) yer alan sınır durağı.',
     },
   ];
 
@@ -264,7 +262,7 @@ function main() {
       is_ambiguous: false,
       ambiguity_group: null,
       default_corridor: null,
-      notes: adStop.notes,
+      notes: null,
     });
   }
 
@@ -315,6 +313,36 @@ function main() {
         time_window: timeRangeMatch ? timeRangeMatch[1] : null,
         stops: corridorStops,
       });
+    }
+  }
+
+  const CLEAN_ADDRESS_OVERRIDES = {
+    nenehatun_yayla_pastanesi_flormar:
+      'Nenehatun Mah., Battal Gazi Cd. No:93, 41700 Darıca/Kocaeli (Flormar yanı)',
+    darica_istasyon_adnan_menderes_bicir_giyim:
+      'İstasyon Cd. / Adnan Menderes Cd. No:470/A, 41700 Darıca/Kocaeli',
+    gebze_macka_market: 'Mustafapaşa Mah., Şht. Yılmaz Argon Cd., 41400 Gebze/Kocaeli',
+    sir_market_muhtemelen_cayirova_ozgurluk:
+      'Özgürlük Mah., Mehmet Akif Ersoy Cd. No:60, 41420 Çayırova/Kocaeli',
+    bizim_market: 'Darıca Merkez / Çınaraltı civarı (Şube netleştirilmeli)',
+    opet_sube_belirsiz:
+      'Beylikbağı / Cumhuriyet Mah., 2252. Sk. No:10 civarı, 41400 Gebze/Kocaeli',
+    ptt_sube_belirsiz: 'Çayırova / Darıca PTT Şubesi (Şube netleştirilmeli)',
+    kultur_merkezi_hangisi_belirsiz:
+      'Çayırova Prof. Dr. Necmettin Erbakan Kültür Merkezi civarı (Şube netleştirilmeli)',
+    peynirci_baba_sube_belirsiz: 'Gebze Merkez Peynirci Baba Şubesi (Şube netleştirilmeli)',
+    tas_firin:
+      'Mustafapaşa Mah., Yeni Bağdat Cd. No:525 veya Tatlıkuyu, 41400 Gebze/Kocaeli',
+    ataturk_mahallesi: 'Atatürk Mah., 41420 Çayırova/Kocaeli',
+    baris_mahallesi: 'Barış Mah., Koşuyolu / Dr. Zeki Acar Cd. civarı, 41400 Gebze/Kocaeli',
+    inonu_mahallesi: 'İnönü Mah., 41400 Gebze/Kocaeli',
+    sekerpinar: 'Şekerpınar Mah., 41420 Çayırova/Kocaeli',
+    korfez_bolge_disi: 'Körfez / Kocaeli (Bölge dışı)',
+  };
+
+  for (const s of stops) {
+    if (CLEAN_ADDRESS_OVERRIDES[s.slug]) {
+      s.address = CLEAN_ADDRESS_OVERRIDES[s.slug];
     }
   }
 
