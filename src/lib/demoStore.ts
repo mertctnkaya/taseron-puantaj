@@ -6,10 +6,13 @@ import type {
   Factory,
   FactoryHrLink,
   HrOrganization,
+  HrRouteTemplate,
+  HrShiftTemplate,
   HrWorkerMembership,
   MasterStop,
   Profile,
   ShiftInstance,
+  ShiftShuttleTrip,
   ShuttleRoute,
   StopRequest,
   WorkerAbsence,
@@ -29,6 +32,9 @@ export interface DemoDatabase {
   workers: WorkerSummary[];
   supportedStopSlugsByWorkspace: Record<string, string[]>;
   shuttleRoutes: ShuttleRoute[];
+  routeTemplates: HrRouteTemplate[];
+  shiftTemplates: HrShiftTemplate[];
+  shiftTrips: ShiftShuttleTrip[];
   memberships: HrWorkerMembership[];
   shifts: ShiftInstance[];
   attendance: AttendanceRecord[];
@@ -488,6 +494,9 @@ export function loadDemoDb(): DemoDatabase {
           'ws-detay-oplog': defaultSupported,
         },
         shuttleRoutes: parsed.shuttleRoutes || seedShuttleRoutes,
+        routeTemplates: parsed.routeTemplates || [],
+        shiftTemplates: parsed.shiftTemplates || [],
+        shiftTrips: parsed.shiftTrips || [],
         memberships: parsed.memberships || seedMemberships,
         shifts: parsed.shifts || seedShifts,
         attendance: parsed.attendance || seedAttendance,
@@ -511,6 +520,9 @@ export function loadDemoDb(): DemoDatabase {
     workers: seedWorkers,
     supportedStopSlugsByWorkspace: { 'ws-detay-oplog': defaultSupported },
     shuttleRoutes: seedShuttleRoutes,
+    routeTemplates: [],
+    shiftTemplates: [],
+    shiftTrips: [],
     memberships: seedMemberships,
     shifts: seedShifts,
     attendance: seedAttendance,

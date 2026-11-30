@@ -6,6 +6,7 @@ import { FounderLayout } from '@/features/founder/FounderLayout';
 import { FounderDashboardPage } from '@/features/founder/FounderDashboardPage';
 import { FactoriesPage } from '@/features/founder/FactoriesPage';
 import { HrOrganizationsPage } from '@/features/founder/HrOrganizationsPage';
+import { HrOrganizationDetailPage } from '@/features/founder/HrOrganizationDetailPage';
 import { WorkersOverviewPage } from '@/features/founder/WorkersOverviewPage';
 import { MasterStopsPage } from '@/features/founder/MasterStopsPage';
 import { HrLayout } from '@/features/hr/HrLayout';
@@ -13,6 +14,7 @@ import { HrDashboardPage } from '@/features/hr/HrDashboardPage';
 import { HrShiftsPage } from '@/features/hr/HrShiftsPage';
 import { HrShuttlesPage } from '@/features/hr/HrShuttlesPage';
 import { HrWorkersPage } from '@/features/hr/HrWorkersPage';
+import { HrChatPage } from '@/features/hr/HrChatPage';
 import { HrSettingsPage } from '@/features/hr/HrSettingsPage';
 import { WorkerLayout } from '@/features/worker/WorkerLayout';
 import { WorkerHomePage } from '@/features/worker/WorkerHomePage';
@@ -46,6 +48,7 @@ export function App() {
         <Route index element={<FounderDashboardPage />} />
         <Route path="factories" element={<FactoriesPage />} />
         <Route path="hr-orgs" element={<HrOrganizationsPage />} />
+        <Route path="hr-orgs/:orgId" element={<HrOrganizationDetailPage />} />
         <Route path="workers" element={<WorkersOverviewPage />} />
         <Route path="stops" element={<MasterStopsPage />} />
       </Route>
@@ -55,6 +58,7 @@ export function App() {
         <Route path="shifts" element={<HrShiftsPage />} />
         <Route path="shuttles" element={<HrShuttlesPage />} />
         <Route path="workers" element={<HrWorkersPage />} />
+        <Route path="chat" element={<HrChatPage />} />
         <Route path="settings" element={<HrSettingsPage />} />
       </Route>
 

@@ -25,13 +25,18 @@ export type ShiftStatus = 'open' | 'full' | 'closed' | 'locked';
 
 export interface Profile {
   id: string;
+  first_name?: string | null;
+  last_name?: string | null;
   full_name: string;
   phone: string | null;
   phone_verified_at: string | null;
   email: string | null;
   tc_kimlik_no: string | null;
+  bank_name?: string | null;
+  iban?: string | null;
   system_role: SystemRole;
   is_active: boolean;
+  default_share_sensitive_with_hr?: boolean;
   kvkk_accepted_at: string | null;
   created_at: string;
 }
@@ -90,6 +95,7 @@ export interface HrOrganization {
   name: string;
   invite_code: string;
   requested_doc_types: DocType[];
+  preferred_bank?: string | null;
   status: HrOrgStatus;
   created_at: string;
   members?: HrMember[];
@@ -156,8 +162,54 @@ export interface ShuttleRoute {
   driver_phone: string | null;
   show_driver_phone_to_workers: boolean;
   capacity: number;
+  service_districts?: string[];
   is_active: boolean;
   stops: ShuttleRouteStop[];
+}
+
+export interface TripStopItem {
+  stop_slug: string;
+  master_stop_id?: string | null;
+  stop_name: string;
+  stop_order: number;
+  pickup_time: string | null;
+}
+
+export interface HrRouteTemplate {
+  id: string;
+  workspace_id: string;
+  name: string;
+  default_route_id: string | null;
+  stops: TripStopItem[];
+  created_at: string;
+}
+
+export interface ShiftShuttleTrip {
+  id: string;
+  shift_instance_id: string;
+  workspace_id: string;
+  route_id: string;
+  trip_direction?: 'arrival' | 'departure';
+  status: 'draft' | 'published';
+  stops: TripStopItem[];
+  departure_time: string | null;
+  interval_minutes: number;
+  published_at: string | null;
+}
+
+export interface HrShiftTemplate {
+  id: string;
+  workspace_id: string;
+  title: string;
+  planned_start_time: string;
+  planned_end_time: string;
+  daily_wage_tl: number | null;
+  overtime_hourly_wage_tl: number | null;
+  quota: number | null;
+  cancel_cutoff_time: string;
+  schedule_note: string | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export interface DocsChecklist {
@@ -176,6 +228,8 @@ export interface HrWorkerMembership {
   worker_phone: string | null;
   worker_email: string | null;
   worker_tc_kimlik_no?: string | null;
+  worker_bank_name?: string | null;
+  worker_iban?: string | null;
   assigned_workspace_id: string | null;
   assigned_factory_name?: string | null;
   is_currently_active: boolean;
@@ -184,6 +238,7 @@ export interface HrWorkerMembership {
   custom_stop_text: string | null;
   assigned_shuttle_route_id: string | null;
   status: 'active' | 'left' | 'removed' | 'blacklisted';
+  share_sensitive_data?: boolean;
   docs_checklist: DocsChecklist;
   reliability_score?: number;
   late_cancel_count?: number;
@@ -193,6 +248,7 @@ export interface HrWorkerMembership {
 export interface ShiftInstance {
   id: string;
   workspace_id: string;
+  template_id?: string | null;
   title: string;
   shift_date: string;
   planned_start_time: string;
@@ -213,9 +269,12 @@ export interface AttendanceRecord {
   worker_id: string;
   worker_name: string;
   worker_phone: string | null;
+  worker_bank_name?: string | null;
+  worker_iban?: string | null;
   stop_slug: string | null;
   stop_name: string | null;
   assigned_shuttle_route_id: string | null;
+  departure_shuttle_route_id?: string | null;
   intent_status: IntentStatus;
   intent_reason: string | null;
   intent_updated_at: string | null;
@@ -266,10 +325,24 @@ export interface WorkerSummary {
   full_name: string;
   phone: string | null;
   email: string | null;
+  bank_name?: string | null;
+  iban?: string | null;
   phone_verified: boolean;
   active_hr_name: string | null;
   active_factory_name: string | null;
   primary_stop_name: string | null;
   is_active: boolean;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  workspace_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: SystemRole;
+  body: string;
+  is_deleted: boolean;
+  is_pinned: boolean;
   created_at: string;
 }

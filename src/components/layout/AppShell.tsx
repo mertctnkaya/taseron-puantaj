@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export interface NavItem {
   to: string;
@@ -32,18 +33,21 @@ export function AppShell({
   children,
 }: AppShellProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f4f6] text-gray-900 md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#f3f4f6] text-gray-900 md:h-screen md:flex-row md:overflow-hidden">
       {/* Masaüstü Sol Menü */}
       <aside className="hidden w-68 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
         <div className="border-b border-gray-200 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-white">
-              <ShieldCheck className="h-5 w-5" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-white">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-base font-bold text-gray-900">{title}</div>
+                <div className="text-xs text-gray-500">{subtitle}</div>
+              </div>
             </div>
-            <div>
-              <div className="text-base font-bold text-gray-900">{title}</div>
-              <div className="text-xs text-gray-500">{subtitle}</div>
-            </div>
+            <ThemeToggle />
           </div>
           {isDemoMode ? (
             <div className="mt-3">
@@ -80,7 +84,7 @@ export function AppShell({
           <button
             type="button"
             onClick={onSignOut}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
           >
             <LogOut className="h-4 w-4" />
             <span>Çıkış Yap</span>
@@ -96,15 +100,18 @@ export function AppShell({
             {userName} • {roleLabel}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onSignOut}
-          aria-label="Çıkış Yap"
-          className="flex h-11 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700"
-        >
-          <LogOut className="h-4 w-4" />
-          <span>Çıkış</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle className="h-11 w-11" />
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label="Çıkış Yap"
+            className="flex h-11 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Çıkış</span>
+          </button>
+        </div>
       </header>
 
       {/* Ana İçerik */}
@@ -120,8 +127,8 @@ export function AppShell({
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold ${
-                isActive ? 'text-slate-900' : 'text-gray-500'
+              `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition-colors ${
+                isActive ? 'text-slate-900' : 'text-gray-500 hover:text-gray-900'
               }`
             }
           >

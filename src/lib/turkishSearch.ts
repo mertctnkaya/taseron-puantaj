@@ -58,6 +58,16 @@ function similarityScore(queryNorm: string, targetNorm: string): number {
   return best;
 }
 
+export function compareStopsByDistrict(a: MasterStop, b: MasterStop): number {
+  const aMissing = !a.district || a.district === 'Belirsiz';
+  const bMissing = !b.district || b.district === 'Belirsiz';
+  if (aMissing !== bMissing) return aMissing ? 1 : -1;
+
+  const districtCmp = a.district.localeCompare(b.district, 'tr');
+  if (districtCmp !== 0) return districtCmp;
+  return a.canonical_name.localeCompare(b.canonical_name, 'tr');
+}
+
 export function searchMasterStops(
   stops: MasterStop[],
   query: string,
@@ -70,9 +80,7 @@ export function searchMasterStops(
       : stops.filter((s) => s.district.toLowerCase().includes(districtFilter.toLowerCase()));
 
   if (!normQuery) {
-    return [...filteredByDistrict].sort(
-      (a, b) => b.unique_worker_count - a.unique_worker_count || a.canonical_name.localeCompare(b.canonical_name, 'tr'),
-    );
+    return [...filteredByDistrict].sort(compareStopsByDistrict);
   }
 
   const scored = filteredByDistrict
@@ -87,7 +95,7 @@ export function searchMasterStops(
       return { stop, score };
     })
     .filter((item) => item.score >= 0.6)
-    .sort((a, b) => b.score - a.score || b.stop.unique_worker_count - a.stop.unique_worker_count);
+    .sort((a, b) => b.score - a.score || compareStopsByDistrict(a.stop, b.stop));
 
   return scored.map((item) => item.stop);
 }

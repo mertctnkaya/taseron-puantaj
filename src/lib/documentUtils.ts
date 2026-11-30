@@ -97,3 +97,14 @@ export async function getSignedDocumentUrl(doc: WorkerDocument): Promise<string>
   }
   return data.signedUrl;
 }
+
+export async function deleteWorkerDocument(doc: WorkerDocument): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+
+  const { error } = await supabase.from('worker_documents').delete().eq('id', doc.id);
+  if (error) throw new Error(error.message);
+
+  if (doc.storage_path && !doc.storage_path.startsWith('demo/')) {
+    await supabase.storage.from('worker-documents').remove([doc.storage_path]);
+  }
+}

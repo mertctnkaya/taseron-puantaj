@@ -19,9 +19,13 @@
     margin: 0;
     background-color: var(--bg-page);
     color: var(--text-primary);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
   }
 
   button,
@@ -31,6 +35,178 @@
   textarea {
     font-size: 1rem;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label:has(input[type="checkbox"]:not(:disabled)),
+  label:has(input[type="radio"]:not(:disabled)),
+  label:has(input[type="file"]:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+html.dark {
+  --bg-page: #0a0b0d;
+  --bg-card: #121418;
+  --border-subtle: #262b35;
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --action-primary: #2a3446;
+  color-scheme: dark;
+}
+
+/* Surfaces */
+html.dark .bg-\[\#f3f4f6\] {
+  background-color: #0a0b0d;
+}
+html.dark .bg-white {
+  background-color: #121418;
+}
+html.dark .bg-gray-50 {
+  background-color: #181b21;
+}
+html.dark .bg-gray-100 {
+  background-color: #1f232b;
+}
+html.dark .bg-slate-800 {
+  background-color: #2a3446;
+}
+html.dark .bg-black\/50 {
+  background-color: rgba(0, 0, 0, 0.72);
+}
+
+/* Borders & Dividers */
+html.dark .border-gray-100 {
+  border-color: #1e222a;
+}
+html.dark .border-gray-200 {
+  border-color: #262b35;
+}
+html.dark .border-gray-300,
+html.dark .border-slate-300 {
+  border-color: #343b48;
+}
+html.dark .border-slate-800 {
+  border-color: #3b475e;
+}
+html.dark .divide-gray-100 > :not(:last-child) {
+  border-color: #1e222a;
+}
+html.dark .divide-gray-200 > :not(:last-child) {
+  border-color: #262b35;
+}
+
+/* Text */
+html.dark .text-gray-900,
+html.dark .text-slate-900 {
+  color: #f3f4f6;
+}
+html.dark .text-gray-800,
+html.dark .text-slate-800 {
+  color: #e5e7eb;
+}
+html.dark .text-gray-700,
+html.dark .text-slate-700 {
+  color: #d1d5db;
+}
+html.dark .text-gray-600,
+html.dark .text-slate-600 {
+  color: #9ca3af;
+}
+html.dark .text-gray-500 {
+  color: #8b93a1;
+}
+html.dark .text-gray-400 {
+  color: #6b7280;
+}
+
+/* Semantic Status Colors */
+html.dark .bg-green-50 {
+  background-color: rgba(22, 163, 74, 0.14);
+}
+html.dark .border-green-200,
+html.dark .border-green-300 {
+  border-color: rgba(34, 197, 94, 0.32);
+}
+html.dark .text-green-700 {
+  color: #4ade80;
+}
+html.dark .text-green-800,
+html.dark .text-green-900 {
+  color: #86efac;
+}
+
+html.dark .bg-amber-50 {
+  background-color: rgba(217, 119, 6, 0.15);
+}
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(220, 38, 38, 0.15);
+}
+html.dark .hover\:bg-red-50:hover {
+  background-color: rgba(220, 38, 38, 0.22);
+}
+html.dark .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+html.dark .text-red-700,
+html.dark .text-red-800,
+html.dark .text-red-900,
+html.dark .hover\:text-red-900:hover {
+  color: #fca5a5;
+}
+
+/* Interactive, Focus & Disabled */
+html.dark .hover\:bg-gray-50:hover {
+  background-color: #1c2028;
+}
+html.dark .hover\:bg-gray-100:hover {
+  background-color: #232833;
+}
+html.dark .hover\:bg-slate-900:hover {
+  background-color: #3c4a66;
+}
+html.dark .hover\:text-gray-900:hover {
+  color: #ffffff;
+}
+html.dark .hover\:text-slate-900:hover {
+  color: #ffffff;
+}
+html.dark .hover\:text-red-700:hover {
+  color: #fca5a5;
+}
+html.dark .hover\:border-red-300:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+html.dark .hover\:border-gray-400:hover {
+  border-color: #4b5563;
+}
+html.dark .disabled\:bg-gray-100:disabled {
+  background-color: #161920;
+}
+html.dark .focus\:border-slate-700:focus {
+  border-color: #64748b;
+}
+html.dark .focus\:ring-slate-300:focus {
+  --tw-ring-color: rgba(148, 163, 184, 0.35);
 }
 
 .safe-bottom {
