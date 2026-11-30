@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { Bus, CalendarClock, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { Bus, CalendarClock, LayoutDashboard, MessageSquare, Settings, Users } from 'lucide-react';
 import { AppShell, type NavItem } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/AuthContext';
 import { HrProvider, useHr } from '@/features/hr/HrContext';
@@ -9,6 +9,7 @@ const navItems: NavItem[] = [
   { to: '/hr/shifts', label: 'Vardiya & Puantaj', icon: <CalendarClock className="h-5 w-5" /> },
   { to: '/hr/shuttles', label: 'Servis & Durak', icon: <Bus className="h-5 w-5" /> },
   { to: '/hr/workers', label: 'Yevmiyeciler', icon: <Users className="h-5 w-5" /> },
+  { to: '/hr/chat', label: 'Sohbet', icon: <MessageSquare className="h-5 w-5" /> },
   { to: '/hr/settings', label: 'Ekip & Ayarlar', icon: <Settings className="h-5 w-5" /> },
 ];
 

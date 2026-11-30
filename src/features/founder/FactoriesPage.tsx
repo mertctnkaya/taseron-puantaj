@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
 
 export function FactoriesPage() {
   const { factories, links, hrOrgs, addFactory, toggleFactoryActive } = useFounder();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
 
   const [name, setName] = useState('');
@@ -21,7 +23,6 @@ export function FactoriesPage() {
   const [shifts, setShifts] = useState<Array<{ name: string; start_time: string; end_time: string }>>([
     { name: 'Gündüz Vardiyası', start_time: '10:00', end_time: '22:00' },
   ]);
-  const [error, setError] = useState('');
 
   function generateCode(facName: string) {
     const clean = facName
@@ -34,7 +35,6 @@ export function FactoriesPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
     try {
       await addFactory({
         name,
@@ -46,13 +46,14 @@ export function FactoriesPage() {
         default_cancel_cutoff_time: cutoff,
         shifts,
       });
+      toast.success('Yeni fabrika eklendi.');
       setOpen(false);
       setName('');
       setCode('');
       setAddress('');
       setGateNote('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Fabrika eklenemedi.');
+      toast.error(err instanceof Error ? err.message : 'Fabrika eklenemedi.');
     }
   }
 
@@ -95,7 +96,17 @@ export function FactoriesPage() {
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => toggleFactoryActive(fac.id)}
+                  onClick={async () => {
+                    try {
+                      const nextActive = !fac.is_active;
+                      await toggleFactoryActive(fac.id);
+                      toast.success(
+                        nextActive ? 'Fabrika aktifleştirildi.' : 'Fabrika pasife alındı.',
+                      );
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : 'Durum güncellenemedi.');
+                    }
+                  }}
                 >
                   {fac.is_active ? 'Pasife Al' : 'Aktifleştir'}
                 </Button>
@@ -265,7 +276,6 @@ export function FactoriesPage() {
             ))}
           </div>
 
-          {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}
           <Button type="submit" fullWidth>
             Fabrikayı Kaydet
           </Button>

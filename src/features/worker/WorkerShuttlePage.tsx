@@ -1,7 +1,8 @@
-import { Bus, Clock, ExternalLink, MapPin, Phone, Wallet } from 'lucide-react';
+import { Bus, Clock, ExternalLink, MapPin, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useWorker } from '@/features/worker/WorkerContext';
 
 const actualLabels = {
@@ -13,16 +14,95 @@ const actualLabels = {
 };
 
 export function WorkerShuttlePage() {
-  const { activeMembership, activeFactory, assignedRoute, allStops, shifts, myAttendance } =
-    useWorker();
+  const {
+    activeMembership,
+    activeFactory,
+    shuttleRoutes,
+    publishedTrips,
+    assignedRoute,
+    allStops,
+    shifts,
+    myAttendance,
+  } = useWorker();
 
   const myStop = activeMembership?.primary_stop_slug
     ? allStops.find((s) => s.slug === activeMembership.primary_stop_slug) || null
     : null;
 
-  const routeStopMeta = assignedRoute?.stops.find(
-    (s) => s.stop_slug === activeMembership?.primary_stop_slug,
+  // Yaklaşan "Geliyorum" vardiyası (yoksa son açık vardiya)
+  const sortedShifts = [...shifts].sort((a, b) => a.shift_date.localeCompare(b.shift_date));
+  const comingAtt = myAttendance.find((a) => a.intent_status === 'coming');
+  const activeTripShift =
+    (comingAtt ? shifts.find((s) => s.id === comingAtt.shift_instance_id) : undefined) ||
+    sortedShifts.find((s) => s.status === 'open') ||
+    sortedShifts[0];
+
+  const shiftComingAtt = activeTripShift
+    ? myAttendance.find(
+        (a) => a.shift_instance_id === activeTripShift.id && a.intent_status === 'coming',
+      )
+    : undefined;
+
+  // Aynı tarih & aynı başlangıç saatindeki kardeş vardiyalar (ortak sabah geliş havuzu)
+  const siblingArrivalShiftIds = activeTripShift
+    ? shifts
+        .filter(
+          (s) =>
+            s.shift_date === activeTripShift.shift_date &&
+            s.planned_start_time === activeTripShift.planned_start_time,
+        )
+        .map((s) => s.id)
+    : [];
+  const arrivalShiftSet = new Set(siblingArrivalShiftIds);
+
+  const arrivalTrips = publishedTrips.filter(
+    (t) => arrivalShiftSet.has(t.shift_instance_id) && (t.trip_direction || 'arrival') === 'arrival',
   );
+  const departureTrips = activeTripShift
+    ? publishedTrips.filter(
+        (t) =>
+          t.shift_instance_id === activeTripShift.id &&
+          (t.trip_direction || 'arrival') === 'departure',
+      )
+    : [];
+
+  const preferredArrivalRouteId =
+    shiftComingAtt?.assigned_shuttle_route_id || activeMembership?.assigned_shuttle_route_id || null;
+  const preferredDepartureRouteId = shiftComingAtt?.departure_shuttle_route_id || null;
+
+  const activePublishedTrip =
+    (preferredArrivalRouteId
+      ? arrivalTrips.find((t) => t.route_id === preferredArrivalRouteId)
+      : undefined) ||
+    (myStop
+      ? arrivalTrips.find((t) => t.stops.some((st) => st.stop_slug === myStop.slug))
+      : undefined) ||
+    null;
+
+  const activeDepartureTrip =
+    (preferredDepartureRouteId
+      ? departureTrips.find((t) => t.route_id === preferredDepartureRouteId)
+      : undefined) ||
+    (myStop
+      ? departureTrips.find((t) => t.stops.some((st) => st.stop_slug === myStop.slug))
+      : undefined) ||
+    null;
+
+  const effectiveRoute = activePublishedTrip
+    ? shuttleRoutes.find((r) => r.id === activePublishedTrip.route_id) || assignedRoute
+    : null;
+  const effectiveDepartureRoute = activeDepartureTrip
+    ? shuttleRoutes.find((r) => r.id === activeDepartureTrip.route_id) || null
+    : null;
+
+  const publishedStopMeta =
+    activePublishedTrip && myStop
+      ? activePublishedTrip.stops.find((st) => st.stop_slug === myStop.slug)
+      : undefined;
+  const publishedDepartureStopMeta =
+    activeDepartureTrip && myStop
+      ? activeDepartureTrip.stops.find((st) => st.stop_slug === myStop.slug)
+      : undefined;
 
   const workedRecords = myAttendance.filter(
     (a) => a.actual_status !== 'pending' || a.calculated_wage_tl !== null,
@@ -35,7 +115,7 @@ export function WorkerShuttlePage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Servisim & Çalışma Saatlerim</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Atandığınız servis aracı, biniş saatiniz ve günlük kazanç/puantaj özetiniz.
+          Yayınlanan günlük servis aracınız, biniş saatiniz ve puantaj/kazanç özetiniz.
         </p>
       </div>
 
@@ -48,14 +128,21 @@ export function WorkerShuttlePage() {
         />
       ) : (
         <Card>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Bus className="h-5 w-5 text-slate-700" />
               <h2 className="text-lg font-bold text-gray-900">Servis Aracı & Durağım</h2>
             </div>
-            {assignedRoute?.plate_number ? (
-              <Badge tone="neutral">{assignedRoute.plate_number}</Badge>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {activePublishedTrip ? (
+                <Badge tone="success">Rota Yayınlandı</Badge>
+              ) : shiftComingAtt ? (
+                <Badge tone="warning">Planlama Sürüyor</Badge>
+              ) : null}
+              {effectiveRoute?.plate_number ? (
+                <Badge tone="neutral">{effectiveRoute.plate_number}</Badge>
+              ) : null}
+            </div>
           </div>
 
           <div className="space-y-3 text-sm">
@@ -85,38 +172,100 @@ export function WorkerShuttlePage() {
               </div>
             </div>
 
-            {assignedRoute ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="text-xs text-gray-500">Servis Hattı</p>
-                  <p className="mt-0.5 font-bold text-gray-900">{assignedRoute.name}</p>
-                </div>
-                <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="text-xs text-gray-500">Tahmini Biniş Saati</p>
-                  <p className="mt-0.5 font-bold text-gray-900">
-                    {routeStopMeta?.pickup_time || 'İK tarafından güncellenecek'}
+            {effectiveRoute && activePublishedTrip ? (
+              <div className="space-y-3">
+                {activeTripShift ? (
+                  <p className="text-xs font-semibold text-gray-600">
+                    Geliş Servisi • {activeTripShift.shift_date} • {activeTripShift.title}
                   </p>
+                ) : null}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-gray-200 p-3">
+                    <p className="text-xs text-gray-500">Geliş Servis Aracı</p>
+                    <p className="mt-0.5 font-bold text-gray-900">{effectiveRoute.name}</p>
+                    {effectiveRoute.plate_number ? (
+                      <p className="mt-0.5 font-mono text-xs text-gray-600">
+                        {effectiveRoute.plate_number}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="rounded-lg border border-gray-200 p-3">
+                    <p className="text-xs text-gray-500">Kesin Biniş Saati</p>
+                    <p className="mt-0.5 text-lg font-bold text-green-700">
+                      {publishedStopMeta?.pickup_time ||
+                        activePublishedTrip.departure_time ||
+                        'İK tarafından güncellenecek'}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-gray-200 p-3">
+                    <p className="text-xs text-gray-500">Şoför Bilgisi</p>
+                    <p className="mt-0.5 font-bold text-gray-900">
+                      {effectiveRoute.driver_name || '—'}
+                    </p>
+                    {effectiveRoute.show_driver_phone_to_workers && effectiveRoute.driver_phone ? (
+                      <div className="mt-1">
+                        <PhoneLink phone={effectiveRoute.driver_phone} />
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="text-xs text-gray-500">Şoför Bilgisi</p>
-                  <p className="mt-0.5 font-bold text-gray-900">
-                    {assignedRoute.driver_name || '—'}
-                  </p>
-                  {assignedRoute.show_driver_phone_to_workers && assignedRoute.driver_phone ? (
-                    <a
-                      href={`tel:${assignedRoute.driver_phone}`}
-                      className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-800 underline"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      <span>{assignedRoute.driver_phone}</span>
-                    </a>
-                  ) : null}
-                </div>
+
+                {effectiveDepartureRoute && activeDepartureTrip ? (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <p className="mb-2 text-xs font-bold uppercase text-slate-600">
+                      Akşam Dönüş Servisi ({activeTripShift?.actual_end_time || activeTripShift?.planned_end_time} Çıkışı)
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div>
+                        <p className="text-xs text-gray-500">Dönüş Aracı</p>
+                        <p className="font-bold text-gray-900">{effectiveDepartureRoute.name}</p>
+                        {effectiveDepartureRoute.plate_number ? (
+                          <p className="font-mono text-xs text-gray-600">
+                            {effectiveDepartureRoute.plate_number}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Çıkış / İniş Durağı</p>
+                        <p className="font-semibold text-gray-900">
+                          {publishedDepartureStopMeta?.pickup_time ||
+                            activeDepartureTrip.departure_time ||
+                            activeTripShift?.actual_end_time ||
+                            activeTripShift?.planned_end_time}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Şoför</p>
+                        <p className="font-semibold text-gray-900">
+                          {effectiveDepartureRoute.driver_name || '—'}
+                        </p>
+                        {effectiveDepartureRoute.show_driver_phone_to_workers &&
+                        effectiveDepartureRoute.driver_phone ? (
+                          <div className="mt-0.5">
+                            <PhoneLink phone={effectiveDepartureRoute.driver_phone} />
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : shiftComingAtt ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-sm font-medium text-amber-900">
+                <strong>{activeTripShift?.title}</strong> için günlük servis planı İK tarafından
+                hazırlanıyor (Taslak). İK rotayı yayınladığında kesin aracınız ve biniş saatiniz
+                burada görünecektir.
+              </div>
+            ) : assignedRoute ? (
+              <div className="rounded-lg border border-gray-200 p-3 text-sm text-gray-700">
+                Varsayılan Servis Aracınız: <strong>{assignedRoute.name}</strong>
+                {assignedRoute.plate_number ? ` (${assignedRoute.plate_number})` : ''}. Vardiya
+                rotası yayınlandığında günlük biniş saatiniz burada görünür.
               </div>
             ) : (
               <p className="text-sm text-gray-600">
-                Henüz bir servis aracına atanmadınız. İK yöneticiniz durak bilginize göre sizi
-                ilgili araca atayacaktır.
+                Henüz yayınlanmış bir servis seferine atanmadınız. İK yöneticiniz vardiya rotası
+                yayınladığında araç ve saat bilginiz burada görünür.
               </p>
             )}
 

@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
 
 export function HrDashboardPage() {
+  const toast = useToast();
   const {
     hrOrg,
     workspaces,
@@ -40,15 +42,21 @@ export function HrDashboardPage() {
     if (!hrOrg?.invite_code) return;
     navigator.clipboard.writeText(hrOrg.invite_code);
     setCopied(true);
+    toast.success('İK davet kodu kopyalandı.');
     window.setTimeout(() => setCopied(false), 2000);
   }
 
   async function handleCreateAnnouncement(e: FormEvent) {
     e.preventDefault();
-    await createAnnouncement(annTitle, annBody, annPinned);
-    setAnnOpen(false);
-    setAnnTitle('');
-    setAnnBody('');
+    try {
+      await createAnnouncement(annTitle, annBody, annPinned);
+      toast.success('Duyuru yayınlandı.');
+      setAnnOpen(false);
+      setAnnTitle('');
+      setAnnBody('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Duyuru yayınlanamadı.');
+    }
   }
 
   return (
@@ -158,14 +166,28 @@ export function HrDashboardPage() {
                   <Button
                     type="button"
                     variant="success"
-                    onClick={() => resolveStopRequest(req.id, 'approved_workspace')}
+                    onClick={async () => {
+                      try {
+                        await resolveStopRequest(req.id, 'approved_workspace');
+                        toast.success('Durak talebi onaylandı.');
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Onay başarısız.');
+                      }
+                    }}
                   >
                     Duraklara Ekle
                   </Button>
                   <Button
                     type="button"
                     variant="danger"
-                    onClick={() => resolveStopRequest(req.id, 'rejected')}
+                    onClick={async () => {
+                      try {
+                        await resolveStopRequest(req.id, 'rejected');
+                        toast.info('Durak talebi reddedildi.');
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'İşlem başarısız.');
+                      }
+                    }}
                   >
                     Reddet
                   </Button>
@@ -210,7 +232,14 @@ export function HrDashboardPage() {
               {canManageConfig ? (
                 <button
                   type="button"
-                  onClick={() => deleteAnnouncement(ann.id)}
+                  onClick={async () => {
+                    try {
+                      await deleteAnnouncement(ann.id);
+                      toast.success('Duyuru silindi.');
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : 'Duyuru silinemedi.');
+                    }
+                  }}
                   aria-label="Duyuruyu sil"
                   className="p-2 text-red-700 hover:bg-red-50 rounded-lg"
                 >

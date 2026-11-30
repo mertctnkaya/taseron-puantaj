@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import { FileCheck, Plus, RefreshCw, Users } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { FileCheck, Landmark, Plus, RefreshCw, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PhoneLink } from '@/components/ui/PhoneLink';
+import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
+import { TR_BANKS } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS } from '@/lib/documentUtils';
 import type { DocType, HrRole } from '@/types/database';
 
@@ -19,11 +22,13 @@ const ALL_DOC_TYPES: DocType[] = [
 ];
 
 export function HrSettingsPage() {
+  const toast = useToast();
   const {
     hrOrg,
     myRole,
     regenerateInviteCode,
     updateRequestedDocTypes,
+    updatePreferredBank,
     updateMemberRole,
     addHrMember,
   } = useHr();
@@ -33,24 +38,66 @@ export function HrSettingsPage() {
   const [memberEmail, setMemberEmail] = useState('');
   const [memberPhone, setMemberPhone] = useState('');
   const [memberRole, setMemberRole] = useState<HrRole>('hr_manager');
+  const [preferredBank, setPreferredBank] = useState(hrOrg?.preferred_bank || '');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreferredBank(hrOrg?.preferred_bank || '');
+  }, [hrOrg?.preferred_bank]);
 
   const isOwner = myRole === 'org_owner';
   const requestedSet = new Set(hrOrg?.requested_doc_types || []);
 
   async function toggleDocRequirement(docType: DocType) {
-    const next = new Set(requestedSet);
-    if (next.has(docType)) next.delete(docType);
-    else next.add(docType);
-    await updateRequestedDocTypes(Array.from(next));
+    if (busyAction) return;
+    setBusyAction(`doc-${docType}`);
+    try {
+      const next = new Set(requestedSet);
+      if (next.has(docType)) next.delete(docType);
+      else next.add(docType);
+      await updateRequestedDocTypes(Array.from(next));
+      toast.success('İstenen belge ayarları güncellendi.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Belge ayarları güncellenemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSaveBank(e: FormEvent) {
+    e.preventDefault();
+    if (busyAction) return;
+    setBusyAction('bank');
+    try {
+      await updatePreferredBank(preferredBank || null);
+      toast.success(
+        preferredBank
+          ? `Ödeme bankası "${preferredBank}" olarak kaydedildi. Çalışanlarınız yalnızca bu bankayı seçebilecek.`
+          : 'Banka kısıtı kaldırıldı; çalışanlar tüm bankalardan IBAN girebilir.',
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Banka ayarı kaydedilemedi.');
+    } finally {
+      setBusyAction(null);
+    }
   }
 
   async function handleAddMember(e: FormEvent) {
     e.preventDefault();
-    await addHrMember(memberName, memberEmail, memberPhone, memberRole);
-    setAddOpen(false);
-    setMemberName('');
-    setMemberEmail('');
-    setMemberPhone('');
+    if (busyAction) return;
+    setBusyAction('add-member');
+    try {
+      await addHrMember(memberName, memberEmail, memberPhone, memberRole);
+      toast.success('Üye İK ekibine eklendi.');
+      setAddOpen(false);
+      setMemberName('');
+      setMemberEmail('');
+      setMemberPhone('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Üye eklenemedi.');
+    } finally {
+      setBusyAction(null);
+    }
   }
 
   return (
@@ -71,11 +118,60 @@ export function HrSettingsPage() {
               {hrOrg?.invite_code || '—'}
             </p>
           </div>
-          <Button type="button" variant="secondary" onClick={() => regenerateInviteCode()}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busyAction !== null}
+            onClick={async () => {
+              if (busyAction) return;
+              setBusyAction('invite');
+              try {
+                const code = await regenerateInviteCode();
+                toast.success(`Yeni davet kodu üretildi: ${code}`);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Kod yenilenemedi.');
+              } finally {
+                setBusyAction(null);
+              }
+            }}
+          >
             <RefreshCw className="h-4 w-4" />
-            <span>Yeni Kod Üret</span>
+            <span>{busyAction === 'invite' ? 'Üretiliyor...' : 'Yeni Kod Üret'}</span>
           </Button>
         </div>
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex items-center gap-2">
+          <Landmark className="h-5 w-5 text-slate-700" />
+          <h2 className="text-lg font-bold text-gray-900">Çalışılan Banka (Ödeme Bankası)</h2>
+        </div>
+        <p className="mb-4 text-sm text-gray-600">
+          Belirli bir banka ile çalışıyorsanız buradan seçin. Seçtiğinizde çalışanlarınız IBAN
+          ekranında yalnızca bu bankayı görür ve bilgilendirilir.
+        </p>
+        <form onSubmit={handleSaveBank} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-800">
+              Tercih Edilen Banka
+            </label>
+            <select
+              value={preferredBank}
+              onChange={(e) => setPreferredBank(e.target.value)}
+              className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
+            >
+              <option value="">Tüm Bankalar (Çalışan serbest seçer)</option>
+              {TR_BANKS.map((bank) => (
+                <option key={bank} value={bank}>
+                  {bank}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" variant="secondary" disabled={busyAction === 'bank'}>
+            {busyAction === 'bank' ? 'Kaydediliyor...' : 'Banka Ayarını Kaydet'}
+          </Button>
+        </form>
       </Card>
 
       <Card>
@@ -137,14 +233,22 @@ export function HrSettingsPage() {
                   <span className="font-bold text-gray-900">{member.full_name}</span>
                   <Badge tone="neutral">{member.role}</Badge>
                 </div>
-                <p className="text-xs text-gray-500">
-                  {member.email} {member.phone ? `• ${member.phone}` : ''}
-                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  <span>{member.email}</span>
+                  {member.phone ? <PhoneLink phone={member.phone} /> : null}
+                </div>
               </div>
               <select
                 disabled={!isOwner}
                 value={member.role}
-                onChange={(e) => updateMemberRole(member.id, e.target.value as HrRole)}
+                onChange={async (e) => {
+                  try {
+                    await updateMemberRole(member.id, e.target.value as HrRole);
+                    toast.success('Üye rolü güncellendi.');
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Rol güncellenemedi.');
+                  }
+                }}
                 className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold"
               >
                 <option value="org_owner">İK Firma Sahibi (Tam Yetki)</option>
@@ -188,8 +292,8 @@ export function HrSettingsPage() {
               <option value="org_owner">İK Firma Sahibi</option>
             </select>
           </div>
-          <Button type="submit" fullWidth>
-            Ekibe Ekle
+          <Button type="submit" fullWidth disabled={busyAction === 'add-member'}>
+            {busyAction === 'add-member' ? 'Ekleniyor...' : 'Ekibe Ekle'}
           </Button>
         </form>
       </Modal>

@@ -10,7 +10,10 @@ interface AuthContextValue {
   isDemoMode: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signInWithPhone: (phone: string, password: string) => Promise<void>;
+  checkRegistrationAvailable: (email: string, phone: string) => Promise<void>;
   registerUser: (params: {
+    firstName?: string;
+    lastName?: string;
     fullName: string;
     phone: string;
     email: string;
@@ -101,12 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (error) throw new Error('E-posta veya şifre hatalı.');
     if (data.user) {
-      const { data: profile } = await supabase
+      const { data: profile, error: profileErr } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', data.user.id)
         .single();
-      setUser((profile as Profile) || null);
+      if (profileErr || !profile) {
+        throw new Error(
+          'Profil bilgisi yüklenemedi: ' + (profileErr?.message || 'Profil kaydı bulunamadı.'),
+        );
+      }
+      setUser(profile as Profile);
     }
   }
 
@@ -132,16 +140,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error) throw new Error('Telefon numarası veya şifre hatalı.');
     if (data.user) {
-      const { data: profile } = await supabase
+      const { data: profile, error: profileErr } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', data.user.id)
         .single();
-      setUser((profile as Profile) || null);
+      if (profileErr || !profile) {
+        throw new Error(
+          'Profil bilgisi yüklenemedi: ' + (profileErr?.message || 'Profil kaydı bulunamadı.'),
+        );
+      }
+      setUser(profile as Profile);
     }
   }
 
   async function registerUser(params: {
+    firstName?: string;
+    lastName?: string;
     fullName: string;
     phone: string;
     email: string;
@@ -151,6 +166,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }) {
     const normalizedPhone = normalizeTrPhone(params.phone);
     const cleanEmail = params.email.trim().toLowerCase();
+    const cleanFirst = params.firstName?.trim() || '';
+    const cleanLast = params.lastName?.trim() || '';
+    const cleanFull = [cleanFirst, cleanLast].filter(Boolean).join(' ') || params.fullName.trim();
+
+    await checkRegistrationAvailable(cleanEmail, normalizedPhone);
 
     if (!isSupabaseConfigured || !supabase) {
       const db = loadDemoDb();
@@ -165,7 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nowIso = new Date().toISOString();
       const newProfile: Profile & { password?: string } = {
         id: newId,
-        full_name: params.fullName.trim(),
+        first_name: cleanFirst || null,
+        last_name: cleanLast || null,
+        full_name: cleanFull,
         phone: normalizedPhone,
         phone_verified_at: nowIso,
         email: cleanEmail,
@@ -226,12 +248,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: params.password,
       options: {
         data: {
-          full_name: params.fullName.trim(),
+          first_name: cleanFirst || null,
+          last_name: cleanLast || null,
+          full_name: cleanFull,
           phone: normalizedPhone,
           requested_role: params.role,
           kvkk_accepted: true,
@@ -240,6 +264,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
     if (error) throw new Error(error.message);
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
+    }
+    if (!data.session) {
+      throw new Error(
+        'Kayıt oluşturuldu. Lütfen e-posta adresinize gelen onay bağlantısına tıklayıp giriş yapın.',
+      );
+    }
+    if (data.session.user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.session.user.id)
+        .single();
+      setUser((profile as Profile) || null);
+    }
+  }
+
+  async function checkRegistrationAvailable(email: string, phone: string) {
+    const cleanEmail = email.trim().toLowerCase();
+    const normalizedPhone = normalizeTrPhone(phone);
+
+    if (!isSupabaseConfigured || !supabase) {
+      const db = loadDemoDb();
+      const emailTaken = Boolean(
+        cleanEmail && db.users.some((u) => u.email?.toLowerCase() === cleanEmail),
+      );
+      const phoneTaken = Boolean(
+        normalizedPhone && db.users.some((u) => u.phone === normalizedPhone),
+      );
+      if (emailTaken && phoneTaken) {
+        throw new Error('Bu e-posta ve telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+      }
+      if (emailTaken) {
+        throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
+      }
+      if (phoneTaken) {
+        throw new Error('Bu telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+      }
+      return;
+    }
+
+    const { data, error } = await supabase.rpc('check_registration_available', {
+      p_email: cleanEmail || null,
+      p_phone: normalizedPhone || null,
+    });
+    if (error) throw new Error(error.message);
+
+    const res = data as { email_taken?: boolean; phone_taken?: boolean } | null;
+    if (res?.email_taken && res?.phone_taken) {
+      throw new Error('Bu e-posta ve telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+    }
+    if (res?.email_taken) {
+      throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
+    }
+    if (res?.phone_taken) {
+      throw new Error('Bu telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+    }
   }
 
   function signInAsDemoRole(role: SystemRole) {
@@ -267,6 +349,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isDemoMode: !isSupabaseConfigured,
         signInWithEmail,
         signInWithPhone,
+        checkRegistrationAvailable,
         registerUser,
         signInAsDemoRole,
         signOut,

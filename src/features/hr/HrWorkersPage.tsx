@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Ban, Eye, FileText, Search, ShieldAlert } from 'lucide-react';
+import { Ban, Copy, Eye, FileText, Search, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
+import { PhoneLink } from '@/components/ui/PhoneLink';
+import { useToast } from '@/components/ui/Toast';
 import { useHr, type DocsChecklist } from '@/features/hr/HrContext';
+import { formatTrIbanDisplay } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS, getSignedDocumentUrl } from '@/lib/documentUtils';
 import { trNormalize } from '@/lib/turkishSearch';
 import type { HrWorkerMembership, WorkerDocument } from '@/types/database';
@@ -17,6 +20,7 @@ const CHECKLIST_KEYS: Array<{ key: keyof DocsChecklist; label: string }> = [
 ];
 
 export function HrWorkersPage() {
+  const toast = useToast();
   const {
     memberships,
     workspaces,
@@ -33,7 +37,6 @@ export function HrWorkersPage() {
   const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string; mime: string } | null>(
     null,
   );
-  const [docError, setDocError] = useState('');
 
   const normQ = trNormalize(query);
   const filtered = memberships.filter((m) => {
@@ -43,7 +46,6 @@ export function HrWorkersPage() {
   });
 
   async function handleOpenDoc(doc: WorkerDocument) {
-    setDocError('');
     try {
       const url = await getSignedDocumentUrl(doc);
       setPreviewDoc({
@@ -52,7 +54,20 @@ export function HrWorkersPage() {
         mime: doc.mime_type,
       });
     } catch (err) {
-      setDocError(err instanceof Error ? err.message : 'Belge açılamadı.');
+      toast.error(err instanceof Error ? err.message : 'Belge açılamadı.');
+    }
+  }
+
+  async function handleUpdateMembership(
+    membershipId: string,
+    patch: Parameters<typeof updateWorkerMembership>[1],
+    successText: string,
+  ) {
+    try {
+      await updateWorkerMembership(membershipId, patch);
+      toast.success(successText);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Çalışan bilgisi güncellenemedi.');
     }
   }
 
@@ -112,7 +127,15 @@ export function HrWorkersPage() {
                     )}
                   </div>
 
-                  <p className="font-mono text-xs text-gray-600">{m.worker_phone || '-'}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <PhoneLink phone={m.worker_phone} />
+                    {m.share_sensitive_data !== false && m.worker_bank_name ? (
+                      <span className="text-xs text-gray-600">
+                        • {m.worker_bank_name}
+                        {m.worker_iban ? ` (${formatTrIbanDisplay(m.worker_iban)})` : ''}
+                      </span>
+                    ) : null}
+                  </div>
 
                   <div className="flex flex-wrap gap-2">
                     {CHECKLIST_KEYS.map((item) => {
@@ -123,12 +146,16 @@ export function HrWorkersPage() {
                           type="button"
                           disabled={!canManageConfig}
                           onClick={() =>
-                            updateWorkerMembership(m.id, {
-                              docs_checklist: {
-                                ...m.docs_checklist,
-                                [item.key]: !checked,
+                            handleUpdateMembership(
+                              m.id,
+                              {
+                                docs_checklist: {
+                                  ...m.docs_checklist,
+                                  [item.key]: !checked,
+                                },
                               },
-                            })
+                              `${item.label} durumu güncellendi.`,
+                            )
                           }
                           className={`min-h-[34px] rounded-md border px-2.5 text-xs font-semibold ${
                             checked
@@ -149,9 +176,11 @@ export function HrWorkersPage() {
                     disabled={!canManageConfig}
                     value={m.assigned_workspace_id || ''}
                     onChange={(e) =>
-                      updateWorkerMembership(m.id, {
-                        assigned_workspace_id: e.target.value || null,
-                      })
+                      handleUpdateMembership(
+                        m.id,
+                        { assigned_workspace_id: e.target.value || null },
+                        'Fabrika ataması güncellendi.',
+                      )
                     }
                     className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
                   >
@@ -166,9 +195,11 @@ export function HrWorkersPage() {
                   <select
                     value={m.primary_stop_slug || ''}
                     onChange={(e) =>
-                      updateWorkerMembership(m.id, {
-                        primary_stop_slug: e.target.value || null,
-                      })
+                      handleUpdateMembership(
+                        m.id,
+                        { primary_stop_slug: e.target.value || null },
+                        'Biniş durağı güncellendi.',
+                      )
                     }
                     className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
                   >
@@ -183,9 +214,11 @@ export function HrWorkersPage() {
                   <select
                     value={m.assigned_shuttle_route_id || ''}
                     onChange={(e) =>
-                      updateWorkerMembership(m.id, {
-                        assigned_shuttle_route_id: e.target.value || null,
-                      })
+                      handleUpdateMembership(
+                        m.id,
+                        { assigned_shuttle_route_id: e.target.value || null },
+                        'Servis aracı ataması güncellendi.',
+                      )
                     }
                     className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
                   >
@@ -214,9 +247,13 @@ export function HrWorkersPage() {
                         type="button"
                         variant={m.status === 'blacklisted' ? 'success' : 'danger'}
                         onClick={() =>
-                          updateWorkerMembership(m.id, {
-                            status: m.status === 'blacklisted' ? 'active' : 'blacklisted',
-                          })
+                          handleUpdateMembership(
+                            m.id,
+                            { status: m.status === 'blacklisted' ? 'active' : 'blacklisted' },
+                            m.status === 'blacklisted'
+                              ? 'Çalışan kara listeden çıkarıldı.'
+                              : 'Çalışan kara listeye alındı.',
+                          )
                         }
                         title="Kara Liste İşlemi"
                       >
@@ -238,23 +275,60 @@ export function HrWorkersPage() {
         onClose={() => {
           setInspectMember(null);
           setPreviewDoc(null);
-          setDocError('');
         }}
       >
         {inspectMember ? (
           <div className="space-y-4">
+            {inspectMember.share_sensitive_data === false ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+                Çalışan bu İK firması için T.C. Kimlik ve belge paylaşımını gizlemiştir.
+              </div>
+            ) : null}
+
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5 text-sm">
               <div className="flex justify-between py-1">
                 <span className="text-gray-600">T.C. Kimlik No:</span>
                 <span className="font-mono font-bold text-gray-900">
-                  {inspectMember.worker_tc_kimlik_no || 'Henüz eklenmedi'}
+                  {inspectMember.share_sensitive_data === false
+                    ? 'Çalışan tarafından gizlendi'
+                    : inspectMember.worker_tc_kimlik_no || 'Henüz eklenmedi'}
                 </span>
               </div>
-              <div className="flex justify-between py-1">
+              <div className="flex items-center justify-between py-1">
                 <span className="text-gray-600">Telefon:</span>
-                <span className="font-mono font-semibold text-gray-900">
-                  {inspectMember.worker_phone || '-'}
+                <PhoneLink phone={inspectMember.worker_phone} />
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-gray-600">Banka Adı:</span>
+                <span className="font-semibold text-gray-900">
+                  {inspectMember.share_sensitive_data === false
+                    ? 'Çalışan tarafından gizlendi'
+                    : inspectMember.worker_bank_name || 'Henüz eklenmedi'}
                 </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 py-1">
+                <span className="text-gray-600">IBAN:</span>
+                {inspectMember.share_sensitive_data === false ? (
+                  <span className="font-semibold text-gray-900">Çalışan tarafından gizlendi</span>
+                ) : inspectMember.worker_iban ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(inspectMember.worker_iban!);
+                        toast.success('IBAN kopyalandı.');
+                      } catch {
+                        toast.error('IBAN kopyalanamadı.');
+                      }
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 font-mono font-bold text-slate-800 hover:underline"
+                  >
+                    <span>{formatTrIbanDisplay(inspectMember.worker_iban)}</span>
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <span className="font-semibold text-gray-500">Henüz eklenmedi</span>
+                )}
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-gray-600">Geç İptal Sayısı:</span>
@@ -266,9 +340,13 @@ export function HrWorkersPage() {
 
             <div>
               <h3 className="mb-2 text-sm font-bold text-gray-900">
-                Yüklenen Belgeler ({memberDocs.length})
+                Yüklenen Belgeler ({inspectMember.share_sensitive_data === false ? 0 : memberDocs.length})
               </h3>
-              {memberDocs.length === 0 ? (
+              {inspectMember.share_sensitive_data === false ? (
+                <p className="text-sm text-amber-800">
+                  Çalışan belge paylaşımını bu İK firması için kapattığı için belgeler görüntülenemez.
+                </p>
+              ) : memberDocs.length === 0 ? (
                 <p className="text-sm text-gray-600">
                   Çalışan henüz profiline belge yüklememiş.
                 </p>
@@ -297,7 +375,6 @@ export function HrWorkersPage() {
                   ))}
                 </div>
               )}
-              {docError ? <p className="mt-2 text-sm text-red-700">{docError}</p> : null}
             </div>
 
             {previewDoc ? (

@@ -5,23 +5,24 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useToast } from '@/components/ui/Toast';
 import { formatTrPhoneDisplay } from '@/lib/smsOtp';
 
 export function LoginPage() {
   const { signInWithPhone, signInWithEmail, signInAsDemoRole, isDemoMode } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
     setSubmitting(true);
     try {
       if (mode === 'phone') {
@@ -31,7 +32,7 @@ export function LoginPage() {
       }
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Giriş yapılamadı.');
+      toast.error(err instanceof Error ? err.message : 'Giriş yapılamadı.');
     } finally {
       setSubmitting(false);
     }
@@ -39,6 +40,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#f3f4f6] px-4 py-8">
+      <ThemeToggle className="fixed right-4 top-4 z-40 h-11 w-11" />
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white">
@@ -115,12 +117,6 @@ export function LoginPage() {
                 </button>
               }
             />
-
-            {error ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800">
-                {error}
-              </div>
-            ) : null}
 
             <Button type="submit" fullWidth disabled={submitting}>
               {submitting ? 'Giriş Yapılıyor...' : 'Giriş Yap'}

@@ -1,15 +1,31 @@
 import { Link } from 'react-router-dom';
-import { Building2, Factory, MapPin, Route, Users } from 'lucide-react';
+import { Building2, Factory, MapPin, Users } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useFounder } from '@/features/founder/FounderContext';
 
 export function FounderDashboardPage() {
-  const { factories, hrOrgs, links, stops, corridors, workers } = useFounder();
+  const { factories, hrOrgs, links, stops, workers } = useFounder();
 
   const linkedOrgIds = new Set(links.filter((l) => l.is_active).map((l) => l.hr_org_id));
   const pendingOrgs = hrOrgs.filter((o) => o.status !== 'suspended' && !linkedOrgIds.has(o.id));
-  const ambiguousCount = stops.filter((s) => s.is_ambiguous || s.confidence === 'uncertain').length;
+  const ambiguousCount = stops.filter(
+    (s) =>
+      s.is_ambiguous ||
+      s.confidence === 'uncertain' ||
+      s.stop_type === 'general_area' ||
+      s.district === 'Belirsiz',
+  ).length;
+
+  const districtMap = new Map<string, number>();
+  for (const s of stops) {
+    const d = s.district?.trim();
+    if (!d || d === 'Belirsiz') continue;
+    districtMap.set(d, (districtMap.get(d) || 0) + 1);
+  }
+  const districtSummary = Array.from(districtMap.entries()).sort((a, b) =>
+    a[0].localeCompare(b[0], 'tr'),
+  );
 
   const stats = [
     {
@@ -36,7 +52,7 @@ export function FounderDashboardPage() {
     {
       label: 'Global Durak Havuzu',
       value: stops.length,
-      sub: `${corridors.length} servis koridoru şablonu`,
+      sub: `${districtSummary.length} ilçe • ${ambiguousCount} netleştirme bekliyor`,
       to: '/founder-console/stops',
       icon: <MapPin className="h-6 w-6 text-slate-700" />,
     },
@@ -105,23 +121,37 @@ export function FounderDashboardPage() {
 
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-gray-900">Durak Envanteri & Koridorlar</h2>
-            <Badge tone="neutral">{ambiguousCount} Belirsiz/Genel</Badge>
+            <h2 className="text-lg font-bold text-gray-900">İlçe Bazlı Durak Dağılımı</h2>
+            <Badge tone={ambiguousCount > 0 ? 'warning' : 'success'}>
+              {ambiguousCount > 0 ? `${ambiguousCount} Netleştirme Bekliyor` : 'Hepsi Doğrulandı'}
+            </Badge>
           </div>
-          <ul className="space-y-2.5 text-sm text-gray-700">
-            {corridors.map((c) => (
-              <li key={c.slug} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <Route className="h-4 w-4 text-slate-600" />
-                  <span className="font-semibold text-gray-900">{c.name}</span>
-                </div>
-                <span className="text-xs text-gray-500">
-                  {c.sample_plate ? `${c.sample_plate} • ` : ''}
-                  {c.stops.length} durak
-                </span>
-              </li>
-            ))}
-          </ul>
+          {districtSummary.length === 0 ? (
+            <p className="text-sm text-gray-600">Henüz durak kaydı bulunmuyor.</p>
+          ) : (
+            <ul className="space-y-2 text-sm text-gray-700">
+              {districtSummary.map(([districtName, count]) => (
+                <li
+                  key={districtName}
+                  className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-slate-600" />
+                    <span className="font-semibold text-gray-900">{districtName}</span>
+                  </div>
+                  <span className="font-semibold text-gray-700">{count} durak</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3 border-t border-gray-100 pt-3 text-right">
+            <Link
+              to="/founder-console/stops"
+              className="text-sm font-semibold text-slate-800 hover:underline"
+            >
+              Durak Havuzuna Git →
+            </Link>
+          </div>
         </Card>
       </div>
     </div>

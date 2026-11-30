@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Link2, Plus, Unlink } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Link2, Plus, Settings2, Unlink } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
 
 type TabFilter = 'linked' | 'unlinked' | 'suspended';
 
 export function HrOrganizationsPage() {
+  const toast = useToast();
   const {
     hrOrgs,
     factories,
@@ -41,29 +44,39 @@ export function HrOrganizationsPage() {
 
   async function handleCreateOrg(e: FormEvent) {
     e.preventDefault();
-    const prefix =
-      orgName
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 5) || 'IK';
-    await createHrOrg({
-      name: orgName,
-      invite_code: inviteCode || `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: 'pending',
-    });
-    setCreateOpen(false);
-    setOrgName('');
-    setInviteCode('');
-    setTab('unlinked');
+    try {
+      const prefix =
+        orgName
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 5) || 'IK';
+      await createHrOrg({
+        name: orgName,
+        invite_code: inviteCode || `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
+        status: 'pending',
+      });
+      toast.success('Yeni İK firması oluşturuldu.');
+      setCreateOpen(false);
+      setOrgName('');
+      setInviteCode('');
+      setTab('unlinked');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'İK firması oluşturulamadı.');
+    }
   }
 
   async function handleAssignFactory(e: FormEvent) {
     e.preventDefault();
     if (!linkTargetOrgId || !selectedFactoryId) return;
-    await linkHrToFactory(linkTargetOrgId, selectedFactoryId);
-    setLinkTargetOrgId(null);
-    setSelectedFactoryId('');
+    try {
+      await linkHrToFactory(linkTargetOrgId, selectedFactoryId);
+      toast.success('İK firması fabrikaya bağlandı.');
+      setLinkTargetOrgId(null);
+      setSelectedFactoryId('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Fabrika bağlantısı kurulamadı.');
+    }
   }
 
   return (
@@ -139,10 +152,20 @@ export function HrOrganizationsPage() {
                       <span className="rounded bg-gray-100 px-2 py-0.5 font-mono font-bold text-gray-900">
                         {org.invite_code}
                       </span>
+                      <span className="ml-3 text-xs text-gray-500">
+                        Ekip: <strong>{(org.members || []).length}</strong> üye
+                      </span>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/founder-console/hr-orgs/${org.id}`}
+                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-slate-800 bg-slate-800 px-4 py-2.5 text-base font-semibold text-white transition-all duration-150 hover:bg-slate-900 hover:shadow-sm"
+                    >
+                      <Settings2 className="h-4 w-4" />
+                      <span>Detay &amp; Yönetim</span>
+                    </Link>
                     <Button
                       type="button"
                       variant="secondary"
@@ -157,9 +180,19 @@ export function HrOrganizationsPage() {
                     <Button
                       type="button"
                       variant={org.status === 'suspended' ? 'success' : 'danger'}
-                      onClick={() =>
-                        setHrOrgStatus(org.id, org.status === 'suspended' ? 'active' : 'suspended')
-                      }
+                      onClick={async () => {
+                        try {
+                          const next = org.status === 'suspended' ? 'active' : 'suspended';
+                          await setHrOrgStatus(org.id, next);
+                          toast.success(
+                            next === 'suspended'
+                              ? 'İK firması askıya alındı.'
+                              : 'İK firması aktif edildi.',
+                          );
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : 'Durum güncellenemedi.');
+                        }
+                      }}
                     >
                       {org.status === 'suspended' ? 'Askıyı Kaldır' : 'Askıya Al'}
                     </Button>
@@ -184,9 +217,18 @@ export function HrOrganizationsPage() {
                             <span>{fac ? `${fac.name} (${fac.code})` : lnk.factory_id}</span>
                             <button
                               type="button"
-                              onClick={() => unlinkHrFromFactory(org.id, lnk.factory_id)}
+                              onClick={async () => {
+                                try {
+                                  await unlinkHrFromFactory(org.id, lnk.factory_id);
+                                  toast.success('Fabrika bağlantısı kaldırıldı.');
+                                } catch (err) {
+                                  toast.error(
+                                    err instanceof Error ? err.message : 'Bağlantı kaldırılamadı.',
+                                  );
+                                }
+                              }}
                               title="Bağlantıyı Kaldır"
-                              className="text-red-700 hover:text-red-900"
+                              className="rounded p-0.5 text-red-700 hover:bg-red-50 hover:text-red-900"
                             >
                               <Unlink className="h-4 w-4" />
                             </button>

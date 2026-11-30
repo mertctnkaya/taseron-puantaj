@@ -1,12 +1,39 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, Download, Edit3, Plus } from 'lucide-react';
+import {
+  Calendar,
+  CalendarOff,
+  Clock,
+  Download,
+  Edit3,
+  FileSpreadsheet,
+  Lock,
+  MessageSquareText,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  Repeat,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PhoneLink } from '@/components/ui/PhoneLink';
+import { useToast } from '@/components/ui/Toast';
 import { useHr, type ActualAttendanceStatus } from '@/features/hr/HrContext';
-import { exportPuantajExcel } from '@/lib/exportUtils';
+import { HrWhatsAppParserModal } from '@/features/hr/HrWhatsAppParserModal';
+import {
+  calculateHourlyRate,
+  calculateShiftHours,
+  formatTrIbanDisplay,
+} from '@/lib/bankUtils';
+import {
+  exportMonthlyAccountingExcel,
+  exportPuantajExcel,
+  type MonthlyAccountingRow,
+} from '@/lib/exportUtils';
 import type { IntentStatus, ShiftStatus } from '@/types/database';
 
 const intentBadgeMap: Record<IntentStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }> = {
@@ -18,27 +45,50 @@ const intentBadgeMap: Record<IntentStatus, { label: string; tone: 'success' | 'd
 };
 
 export function HrShiftsPage() {
+  const toast = useToast();
   const {
     activeFactory,
     shifts,
+    shiftTemplates,
     attendance,
     shuttleRoutes,
+    stops,
+    memberships,
     canManageConfig,
+    createShiftTemplate,
+    toggleShiftTemplateActive,
+    deleteShiftTemplate,
+    markShiftOffDay,
+    reopenShift,
+    deleteShiftInstance,
     createShiftInstance,
     updateShiftScheduleAndWage,
     updateAttendanceRecord,
+    lockShiftsInRange,
+    bulkMarkComingFromParser,
   } = useHr();
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const monthStartIso = `${todayIso.slice(0, 7)}-01`;
+
+  const [pageTab, setPageTab] = useState<'daily' | 'accounting'>('daily');
+  const [parserOpen, setParserOpen] = useState(false);
+  const [accStartDate, setAccStartDate] = useState(monthStartIso);
+  const [accEndDate, setAccEndDate] = useState(todayIso);
 
   const [selectedShiftId, setSelectedShiftId] = useState<string>('');
   const [filterIntent, setFilterIntent] = useState<string>('all');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [title, setTitle] = useState('Gündüz Vardiyası');
+  const [repeatMode, setRepeatMode] = useState<'daily' | 'single'>('daily');
+  const [title, setTitle] = useState('Gündüz Vardiyası (12 Saat)');
   const [shiftDate, setShiftDate] = useState(new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('22:00');
   const [dailyWage, setDailyWage] = useState('1500');
-  const [overtimeWage, setOvertimeWage] = useState('200');
+  const [overtimeWage, setOvertimeWage] = useState('');
+  const [unlimitedQuota, setUnlimitedQuota] = useState(true);
   const [quota, setQuota] = useState('30');
   const [cutoff, setCutoff] = useState('20:30');
   const [note, setNote] = useState('');
@@ -51,27 +101,122 @@ export function HrShiftsPage() {
   const [editNote, setEditNote] = useState('');
   const [editStatus, setEditStatus] = useState<ShiftStatus>('open');
 
+  const shiftHours = calculateShiftHours(startTime, endTime);
+  const autoHourlyRate = calculateHourlyRate(
+    dailyWage ? Number(dailyWage) : null,
+    startTime,
+    endTime,
+  );
+
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
+  const activeShiftHours = activeShift
+    ? calculateShiftHours(
+        activeShift.actual_start_time || activeShift.planned_start_time,
+        activeShift.actual_end_time || activeShift.planned_end_time,
+      )
+    : 0;
+  const editAutoHourlyRate = calculateHourlyRate(
+    editWage ? Number(editWage) : null,
+    editActualStart || activeShift?.planned_start_time || '',
+    editActualEnd || activeShift?.planned_end_time || '',
+  );
   const shiftRecords = attendance.filter((a) => a.shift_instance_id === activeShift?.id);
   const visibleRecords =
     filterIntent === 'all'
       ? shiftRecords
       : shiftRecords.filter((r) => r.intent_status === filterIntent);
 
+  // Aylık Muhasebe & Dönem Kilidi hesaplamaları
+  const rangeShifts = shifts.filter(
+    (s) => s.shift_date >= accStartDate && s.shift_date <= accEndDate,
+  );
+  const rangeShiftSet = new Set(rangeShifts.map((s) => s.id));
+  const rangeRecords = attendance.filter((a) => rangeShiftSet.has(a.shift_instance_id));
+  const memMap = new Map(memberships.map((m) => [m.worker_id, m]));
+
+  const accountingMap = new Map<string, MonthlyAccountingRow>();
+  for (const rec of rangeRecords) {
+    const mem = memMap.get(rec.worker_id);
+    const existing = accountingMap.get(rec.worker_id) || {
+      workerId: rec.worker_id,
+      workerName: rec.worker_name,
+      workerPhone: rec.worker_phone,
+      workerBankName: mem?.worker_bank_name ?? rec.worker_bank_name ?? null,
+      workerIban: mem?.worker_iban ?? rec.worker_iban ?? null,
+      presentDays: 0,
+      halfDays: 0,
+      absentDays: 0,
+      lateCancelCount: 0,
+      totalHours: 0,
+      totalOvertimeHours: 0,
+      totalWageTl: 0,
+    };
+
+    if (rec.actual_status === 'present' || rec.actual_status === 'late') {
+      existing.presentDays += 1;
+    } else if (rec.actual_status === 'half_day') {
+      existing.halfDays += 1;
+    } else if (rec.actual_status === 'absent') {
+      existing.absentDays += 1;
+    }
+    if (rec.intent_status === 'late_cancelled') {
+      existing.lateCancelCount += 1;
+    }
+    existing.totalHours += rec.worked_hours || 0;
+    existing.totalOvertimeHours += rec.overtime_hours || 0;
+    existing.totalWageTl += rec.calculated_wage_tl || 0;
+    accountingMap.set(rec.worker_id, existing);
+  }
+
+  const accountingRows = Array.from(accountingMap.values()).sort(
+    (a, b) => b.totalWageTl - a.totalWageTl || a.workerName.localeCompare(b.workerName, 'tr'),
+  );
+  const rangeTotalHours = accountingRows.reduce((s, r) => s + r.totalHours, 0);
+  const rangeTotalWage = accountingRows.reduce((s, r) => s + r.totalWageTl, 0);
+  const rangeLockedCount = rangeShifts.filter((s) => s.status === 'locked').length;
+  const rangeUnlockedCount = rangeShifts.length - rangeLockedCount;
+
   async function handleCreateShift(e: FormEvent) {
     e.preventDefault();
-    await createShiftInstance({
-      title,
-      shift_date: shiftDate,
-      planned_start_time: startTime,
-      planned_end_time: endTime,
-      daily_wage_tl: dailyWage ? Number(dailyWage) : null,
-      overtime_hourly_wage_tl: overtimeWage ? Number(overtimeWage) : null,
-      quota: quota ? Number(quota) : null,
-      cancel_cutoff_time: cutoff,
-      schedule_note: note,
-    });
-    setCreateOpen(false);
+    if (busyAction) return;
+    const wageNum = dailyWage ? Number(dailyWage) : null;
+    const resolvedHourly = overtimeWage ? Number(overtimeWage) : autoHourlyRate;
+    const resolvedQuota = unlimitedQuota ? null : quota ? Number(quota) : null;
+
+    setBusyAction('create');
+    try {
+      if (repeatMode === 'daily') {
+        await createShiftTemplate({
+          title,
+          planned_start_time: startTime,
+          planned_end_time: endTime,
+          daily_wage_tl: wageNum,
+          overtime_hourly_wage_tl: resolvedHourly,
+          quota: resolvedQuota,
+          cancel_cutoff_time: cutoff,
+          schedule_note: note,
+        });
+        toast.success('Her gün otomatik tekrarlayan sabit vardiya kaydedildi ve bugün için açıldı.');
+      } else {
+        await createShiftInstance({
+          title,
+          shift_date: shiftDate,
+          planned_start_time: startTime,
+          planned_end_time: endTime,
+          daily_wage_tl: wageNum,
+          overtime_hourly_wage_tl: resolvedHourly,
+          quota: resolvedQuota,
+          cancel_cutoff_time: cutoff,
+          schedule_note: note,
+        });
+        toast.success('Tek seferlik vardiya açıldı.');
+      }
+      setCreateOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Vardiya açılamadı.');
+    } finally {
+      setBusyAction(null);
+    }
   }
 
   function openEditModal() {
@@ -89,16 +234,36 @@ export function HrShiftsPage() {
 
   async function handleSaveEdit(e: FormEvent) {
     e.preventDefault();
-    if (!activeShift) return;
-    await updateShiftScheduleAndWage(activeShift.id, {
-      actual_start_time: editActualStart || null,
-      actual_end_time: editActualEnd || null,
-      daily_wage_tl: editWage ? Number(editWage) : null,
-      overtime_hourly_wage_tl: editOvertimeWage ? Number(editOvertimeWage) : null,
-      schedule_note: editNote.trim() || null,
-      status: editStatus,
-    });
-    setEditOpen(false);
+    if (!activeShift || busyAction) return;
+    setBusyAction('edit');
+    try {
+      await updateShiftScheduleAndWage(activeShift.id, {
+        actual_start_time: editActualStart || null,
+        actual_end_time: editActualEnd || null,
+        daily_wage_tl: editWage ? Number(editWage) : null,
+        overtime_hourly_wage_tl: editOvertimeWage ? Number(editOvertimeWage) : null,
+        schedule_note: editNote.trim() || null,
+        status: editStatus,
+      });
+      toast.success('Vardiya saati ve yevmiye güncellendi.');
+      setEditOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Vardiya güncellenemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleAttendancePatch(
+    recordId: string,
+    patch: Parameters<typeof updateAttendanceRecord>[1],
+  ) {
+    try {
+      await updateAttendanceRecord(recordId, patch);
+      toast.success('Puantaj kaydı güncellendi.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Puantaj kaydı güncellenemedi.');
+    }
   }
 
   return (
@@ -112,29 +277,176 @@ export function HrShiftsPage() {
           </p>
         </div>
         {canManageConfig ? (
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-5 w-5" />
-            <span>Yeni Vardiya Aç</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={() => setParserOpen(true)}>
+              <MessageSquareText className="h-5 w-5" />
+              <span>WhatsApp Listesi Ayrıştır</span>
+            </Button>
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-5 w-5" />
+              <span>Yeni Vardiya Aç</span>
+            </Button>
+          </div>
         ) : null}
       </div>
 
-      {/* Vardiya Seçici */}
+      {/* Görünüm Sekmeleri */}
       <div className="flex flex-wrap gap-2">
-        {shifts.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => setSelectedShiftId(s.id)}
-            className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${
-              activeShift?.id === s.id
-                ? 'border-slate-800 bg-slate-800 text-white'
-                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            {s.shift_date} • {s.title}
-          </button>
-        ))}
+        <button
+          type="button"
+          onClick={() => setPageTab('daily')}
+          className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
+            pageTab === 'daily'
+              ? 'border-slate-800 bg-slate-800 text-white'
+              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+          }`}
+        >
+          Günlük Vardiya &amp; Yoklama
+        </button>
+        <button
+          type="button"
+          onClick={() => setPageTab('accounting')}
+          className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
+            pageTab === 'accounting'
+              ? 'border-slate-800 bg-slate-800 text-white'
+              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+          }`}
+        >
+          Aylık Muhasebe &amp; Dönem Kilidi
+        </button>
+      </div>
+
+      {pageTab === 'daily' ? (
+        <>
+
+      {/* Sabit Günlük Vardiya Şablonları */}
+      {shiftTemplates.length > 0 ? (
+        <Card className="border-dashed border-slate-300 bg-slate-50/70">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Repeat className="h-4 w-4 text-slate-700" />
+                <h2 className="text-sm font-bold text-gray-900">
+                  Sabit Vardiya Şablonları ({shiftTemplates.length})
+                </h2>
+                <Badge tone="neutral">Otomatik Tekrar Kuralı</Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-gray-600">
+                Her gün otomatik vardiya açan şablonlardır. Şablonu kaldırmak için buradan silin;
+                sadece bugün iş yoksa aşağıdaki günlük vardiyayı kapatın.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {shiftTemplates.map((tpl) => {
+              const hrs = calculateShiftHours(tpl.planned_start_time, tpl.planned_end_time);
+              return (
+                <div
+                  key={tpl.id}
+                  className="flex flex-col justify-between gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5 font-bold text-gray-900">
+                      <span>{tpl.title}</span>
+                      <Badge tone={tpl.is_active ? 'success' : 'neutral'}>
+                        {tpl.is_active ? 'Her Gün Aktif' : 'Duraklatıldı'}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 text-gray-600">
+                      {tpl.planned_start_time}–{tpl.planned_end_time} ({hrs} sa)
+                      {tpl.daily_wage_tl ? ` • ${tpl.daily_wage_tl} TL` : ''}
+                      {tpl.overtime_hourly_wage_tl ? ` (${tpl.overtime_hourly_wage_tl} TL/sa)` : ''}
+                      {tpl.quota ? ` • Kota: ${tpl.quota}` : ' • Sınırsız'}
+                    </div>
+                  </div>
+                  {canManageConfig ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={async () => {
+                          if (busyAction) return;
+                          setBusyAction(`tpl-toggle-${tpl.id}`);
+                          try {
+                            await toggleShiftTemplateActive(tpl.id, !tpl.is_active);
+                            toast.success(
+                              tpl.is_active
+                                ? 'Sabit vardiya duraklatıldı.'
+                                : 'Sabit vardiya aktifleştirildi.',
+                            );
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'İşlem başarısız.');
+                          } finally {
+                            setBusyAction(null);
+                          }
+                        }}
+                        title={tpl.is_active ? 'Otomatik açılışı duraklat' : 'Otomatik açılışı başlat'}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-gray-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {tpl.is_active ? (
+                          <>
+                            <PauseCircle className="h-3.5 w-3.5 text-amber-700" />
+                            <span>Duraklat</span>
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle className="h-3.5 w-3.5 text-green-700" />
+                            <span>Aktifleştir</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={async () => {
+                          if (busyAction) return;
+                          setBusyAction(`tpl-del-${tpl.id}`);
+                          try {
+                            await deleteShiftTemplate(tpl.id);
+                            toast.success('Sabit vardiya şablonu silindi.');
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Şablon silinemedi.');
+                          } finally {
+                            setBusyAction(null);
+                          }
+                        }}
+                        title="Sabit şablonu tamamen sil"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Şablonu Sil</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Vardiya Seçici */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 text-sm font-bold text-gray-800">
+          <Calendar className="h-4 w-4 text-slate-700" />
+          <span>Günlük Vardiyalar &amp; Yoklama ({shifts.length})</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {shifts.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSelectedShiftId(s.id)}
+              className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
+                activeShift?.id === s.id
+                  ? 'border-slate-800 bg-slate-800 text-white'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              {s.shift_date} • {s.title}
+            </button>
+          ))}
+        </div>
       </div>
 
       {activeShift ? (
@@ -164,7 +476,12 @@ export function HrShiftsPage() {
                       {activeShift.actual_end_time || activeShift.planned_end_time}
                     </strong>
                   </span>
-                  {activeShift.quota ? <span>• Kota: {activeShift.quota} kişi</span> : null}
+                  <span>
+                    • {activeShift.quota ? `Kota: ${activeShift.quota} kişi` : 'Kota: Sınırsız'}
+                  </span>
+                  {activeShift.overtime_hourly_wage_tl ? (
+                    <span>• Saatlik: {activeShift.overtime_hourly_wage_tl} TL/sa</span>
+                  ) : null}
                 </div>
                 {activeShift.schedule_note ? (
                   <p className="rounded-md bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900">
@@ -174,18 +491,95 @@ export function HrShiftsPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                {canManageConfig && activeShift.status === 'open' ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('off-day');
+                      try {
+                        await markShiftOffDay(activeShift.id);
+                        toast.success('Bu vardiya "Bugün İş Yok" olarak kapatıldı.');
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Vardiya kapatılamadı.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <CalendarOff className="h-4 w-4" />
+                    <span>
+                      {busyAction === 'off-day' ? 'Kapatılıyor...' : 'Bugün İş Yok (Kapat)'}
+                    </span>
+                  </Button>
+                ) : canManageConfig && activeShift.status === 'closed' ? (
+                  <Button
+                    type="button"
+                    variant="success"
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('reopen');
+                      try {
+                        await reopenShift(activeShift.id);
+                        toast.success('Vardiya yeniden açıldı; çalışanlar katılım bildirebilir.');
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Vardiya açılamadı.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <PlayCircle className="h-4 w-4" />
+                    <span>
+                      {busyAction === 'reopen' ? 'Açılıyor...' : 'Vardiyayı Yeniden Aç'}
+                    </span>
+                  </Button>
+                ) : null}
                 {canManageConfig ? (
-                  <Button type="button" variant="secondary" onClick={openEditModal}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={openEditModal}
+                  >
                     <Edit3 className="h-4 w-4" />
                     <span>Saat & Yevmiye Güncelle</span>
+                  </Button>
+                ) : null}
+                {canManageConfig && !activeShift.template_id ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    title="Tek seferlik vardiyayı kalıcı olarak siler"
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('delete-shift');
+                      try {
+                        await deleteShiftInstance(activeShift.id);
+                        setSelectedShiftId('');
+                        toast.success('Tek seferlik vardiya silindi.');
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Vardiya silinemedi.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 text-red-700" />
+                    <span>{busyAction === 'delete-shift' ? 'Siliniyor...' : 'Vardiyayı Sil'}</span>
                   </Button>
                 ) : null}
                 <Button
                   type="button"
                   variant="primary"
-                  onClick={() =>
-                    exportPuantajExcel(activeFactory?.name || 'Fabrika', activeShift, shiftRecords)
-                  }
+                  onClick={() => {
+                    exportPuantajExcel(activeFactory?.name || 'Fabrika', activeShift, shiftRecords);
+                    toast.success('Puantaj Excel dosyası indirildi.');
+                  }}
                 >
                   <Download className="h-4 w-4" />
                   <span>Puantaj Excel (.xlsx)</span>
@@ -238,8 +632,8 @@ export function HrShiftsPage() {
                       <tr key={rec.id}>
                         <td className="py-3 pr-3">
                           <div className="font-bold text-gray-900">{rec.worker_name}</div>
-                          <div className="font-mono text-xs text-gray-500">
-                            {rec.worker_phone || '-'}
+                          <div className="mt-0.5">
+                            <PhoneLink phone={rec.worker_phone} />
                           </div>
                         </td>
                         <td className="py-3 pr-3">
@@ -248,7 +642,7 @@ export function HrShiftsPage() {
                             disabled={isLocked}
                             value={rec.assigned_shuttle_route_id || ''}
                             onChange={(e) =>
-                              updateAttendanceRecord(rec.id, {
+                              handleAttendancePatch(rec.id, {
                                 assigned_shuttle_route_id: e.target.value || null,
                               })
                             }
@@ -274,8 +668,17 @@ export function HrShiftsPage() {
                             value={rec.actual_status}
                             onChange={(e) => {
                               const nextStatus = e.target.value as ActualAttendanceStatus;
-                              updateAttendanceRecord(rec.id, {
+                              handleAttendancePatch(rec.id, {
                                 actual_status: nextStatus,
+                                worked_hours:
+                                  nextStatus === 'present'
+                                    ? rec.worked_hours ??
+                                      (activeShiftHours > 0 ? activeShiftHours : null)
+                                    : nextStatus === 'half_day' && activeShiftHours > 0
+                                      ? Math.round((activeShiftHours / 2) * 100) / 100
+                                      : nextStatus === 'absent'
+                                        ? 0
+                                        : rec.worked_hours,
                                 calculated_wage_tl:
                                   nextStatus === 'present'
                                     ? rec.calculated_wage_tl ?? activeShift.daily_wage_tl
@@ -302,11 +705,11 @@ export function HrShiftsPage() {
                             disabled={isLocked}
                             value={rec.worked_hours ?? ''}
                             onChange={(e) =>
-                              updateAttendanceRecord(rec.id, {
+                              handleAttendancePatch(rec.id, {
                                 worked_hours: e.target.value ? Number(e.target.value) : null,
                               })
                             }
-                            placeholder="8.5"
+                            placeholder={activeShiftHours > 0 ? String(activeShiftHours) : ''}
                             className="min-h-[40px] w-20 rounded-lg border border-gray-300 px-2 text-sm"
                           />
                         </td>
@@ -316,11 +719,13 @@ export function HrShiftsPage() {
                             disabled={isLocked}
                             value={rec.calculated_wage_tl ?? ''}
                             onChange={(e) =>
-                              updateAttendanceRecord(rec.id, {
+                              handleAttendancePatch(rec.id, {
                                 calculated_wage_tl: e.target.value ? Number(e.target.value) : null,
                               })
                             }
-                            placeholder="1500"
+                            placeholder={
+                              activeShift.daily_wage_tl ? String(activeShift.daily_wage_tl) : ''
+                            }
                             className="min-h-[40px] w-24 rounded-lg border border-gray-300 px-2 text-sm font-semibold"
                           />
                         </td>
@@ -333,31 +738,359 @@ export function HrShiftsPage() {
           </Card>
         </>
       ) : null}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <Card>
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+              <div className="flex flex-wrap items-end gap-3">
+                <Input
+                  label="Başlangıç Tarihi"
+                  type="date"
+                  value={accStartDate}
+                  onChange={(e) => setAccStartDate(e.target.value)}
+                />
+                <Input
+                  label="Bitiş Tarihi"
+                  type="date"
+                  value={accEndDate}
+                  onChange={(e) => setAccEndDate(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccStartDate(monthStartIso);
+                      setAccEndDate(todayIso);
+                    }}
+                    className="min-h-[40px] cursor-pointer rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  >
+                    Bu Ay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date(Date.now() - 6 * 86_400_000);
+                      setAccStartDate(d.toISOString().slice(0, 10));
+                      setAccEndDate(todayIso);
+                    }}
+                    className="min-h-[40px] cursor-pointer rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  >
+                    Son 7 Gün
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {canManageConfig && rangeUnlockedCount > 0 ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('lock-range');
+                      try {
+                        const count = await lockShiftsInRange(accStartDate, accEndDate, true);
+                        toast.success(
+                          `${count} vardiya dönemi kilitlendi; puantajlar düzenlemeye kapatıldı.`,
+                        );
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Dönem kilitlenemedi.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <Lock className="h-4 w-4 text-amber-700" />
+                    <span>
+                      {busyAction === 'lock-range'
+                        ? 'Kilitleniyor...'
+                        : `Dönemi Kilitle (${rangeUnlockedCount})`}
+                    </span>
+                  </Button>
+                ) : null}
+
+                {canManageConfig && rangeLockedCount > 0 ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('unlock-range');
+                      try {
+                        const count = await lockShiftsInRange(accStartDate, accEndDate, false);
+                        toast.success(`${count} vardiyanın dönem kilidi açıldı.`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Kilit açılamadı.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <Unlock className="h-4 w-4 text-green-700" />
+                    <span>
+                      {busyAction === 'unlock-range'
+                        ? 'Açılıyor...'
+                        : `Kilidi Aç (${rangeLockedCount})`}
+                    </span>
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={accountingRows.length === 0}
+                  onClick={() => {
+                    exportMonthlyAccountingExcel(
+                      activeFactory?.name || 'Fabrika',
+                      accStartDate,
+                      accEndDate,
+                      accountingRows,
+                    );
+                    toast.success('Muhasebe özet Excel dosyası indirildi.');
+                  }}
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Muhasebe Excel (.xlsx)</span>
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Card>
+              <div className="text-xs font-semibold text-gray-500">Vardiya Sayısı</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">{rangeShifts.length}</div>
+              <div className="text-xs text-gray-500">{rangeLockedCount} dönem kilitli</div>
+            </Card>
+            <Card>
+              <div className="text-xs font-semibold text-gray-500">Puantajdaki Kişi</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">{accountingRows.length}</div>
+            </Card>
+            <Card>
+              <div className="text-xs font-semibold text-gray-500">Toplam Saat</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">
+                {Math.round(rangeTotalHours * 10) / 10} sa
+              </div>
+            </Card>
+            <Card>
+              <div className="text-xs font-semibold text-gray-500">Toplam Hakediş</div>
+              <div className="mt-1 text-2xl font-bold text-emerald-700">
+                {rangeTotalWage.toLocaleString('tr-TR')} TL
+              </div>
+            </Card>
+          </div>
+
+          <Card>
+            {accountingRows.length === 0 ? (
+              <p className="py-8 text-center text-sm text-gray-500">
+                Seçilen tarih aralığında puantaj veya yoklama kaydı bulunamadı.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                      <th className="py-3 pr-3">Çalışan</th>
+                      <th className="py-3 pr-3">Banka / IBAN</th>
+                      <th className="py-3 pr-3">Geldi / Yarım</th>
+                      <th className="py-3 pr-3">Gelmedi / Geç İptal</th>
+                      <th className="py-3 pr-3">Toplam Saat</th>
+                      <th className="py-3 text-right">Toplam Hakediş</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {accountingRows.map((row) => (
+                      <tr key={row.workerId}>
+                        <td className="py-3 pr-3">
+                          <div className="font-bold text-gray-900">{row.workerName}</div>
+                          <div className="mt-0.5">
+                            <PhoneLink phone={row.workerPhone} />
+                          </div>
+                        </td>
+                        <td className="py-3 pr-3 text-xs text-gray-700">
+                          {row.workerBankName || row.workerIban ? (
+                            <div>
+                              <div className="font-semibold text-gray-900">
+                                {row.workerBankName || 'Banka'}
+                              </div>
+                              {row.workerIban ? (
+                                <div className="font-mono text-[11px] text-gray-600">
+                                  {formatTrIbanDisplay(row.workerIban)}
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-gray-400">Gizli / Eklenmedi</span>
+                          )}
+                        </td>
+                        <td className="py-3 pr-3 text-xs font-semibold text-gray-800">
+                          {row.presentDays} gün{row.halfDays > 0 ? ` + ${row.halfDays} yarım` : ''}
+                        </td>
+                        <td className="py-3 pr-3 text-xs text-gray-600">
+                          {row.absentDays} gelmedi • {row.lateCancelCount} geç iptal
+                        </td>
+                        <td className="py-3 pr-3 font-semibold text-gray-900">
+                          {Math.round(row.totalHours * 100) / 100} sa
+                          {row.totalOvertimeHours > 0
+                            ? ` (+${Math.round(row.totalOvertimeHours * 100) / 100} mesai)`
+                            : ''}
+                        </td>
+                        <td className="py-3 text-right font-bold text-emerald-700">
+                          {row.totalWageTl.toLocaleString('tr-TR')} TL
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      <HrWhatsAppParserModal
+        open={parserOpen}
+        onClose={() => setParserOpen(false)}
+        shifts={shifts}
+        defaultShiftId={activeShift?.id || ''}
+        stops={stops}
+        memberships={memberships}
+        onImportToShift={bulkMarkComingFromParser}
+      />
 
       <Modal open={createOpen} title="Yeni Vardiya Aç" onClose={() => setCreateOpen(false)}>
         <form onSubmit={handleCreateShift} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setRepeatMode('daily')}
+              className={`min-h-[42px] cursor-pointer rounded-lg border px-3 text-sm font-semibold ${
+                repeatMode === 'daily'
+                  ? 'border-slate-800 bg-slate-800 text-white'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              Her Gün (Sabit Vardiya)
+            </button>
+            <button
+              type="button"
+              onClick={() => setRepeatMode('single')}
+              className={`min-h-[42px] cursor-pointer rounded-lg border px-3 text-sm font-semibold ${
+                repeatMode === 'single'
+                  ? 'border-slate-800 bg-slate-800 text-white'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              Tek Seferlik (Özel Tarih)
+            </button>
+          </div>
+
           <Input label="Vardiya Adı" value={title} onChange={(e) => setTitle(e.target.value)} required />
+
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Tarih" type="date" value={shiftDate} onChange={(e) => setShiftDate(e.target.value)} required />
-            <Input label="İptal Son Saati" type="time" value={cutoff} onChange={(e) => setCutoff(e.target.value)} required />
+            {repeatMode === 'single' ? (
+              <Input
+                label="Tarih"
+                type="date"
+                value={shiftDate}
+                onChange={(e) => setShiftDate(e.target.value)}
+                required
+              />
+            ) : (
+              <div className="flex flex-col justify-end rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                <span className="font-semibold text-gray-900">Her Gün Tekrarlar</span>
+                <span>Bugün için hemen açılır; iş yoksa kapatabilirsiniz.</span>
+              </div>
+            )}
+            <Input
+              label="İptal Son Saati"
+              type="time"
+              value={cutoff}
+              onChange={(e) => setCutoff(e.target.value)}
+              required
+            />
           </div>
+
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Başlangıç Saati" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
-            <Input label="Bitiş Saati" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
+            <Input
+              label="Başlangıç Saati"
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
+            <Input
+              label="Bitiş Saati"
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              required
+            />
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Input label="Yevmiye (TL)" type="number" value={dailyWage} onChange={(e) => setDailyWage(e.target.value)} />
-            <Input label="Mesai (TL/sa)" type="number" value={overtimeWage} onChange={(e) => setOvertimeWage(e.target.value)} />
-            <Input label="Kota (Kişi)" type="number" value={quota} onChange={(e) => setQuota(e.target.value)} />
+
+          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+            <span>Hesaplanan Vardiya Süresi:</span>
+            <strong>{shiftHours > 0 ? `${shiftHours} saat` : '—'}</strong>
           </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Input
+              label="Yevmiye (TL)"
+              type="number"
+              value={dailyWage}
+              onChange={(e) => setDailyWage(e.target.value)}
+            />
+            <div>
+              <Input
+                label="Saatlik (Opsiyonel)"
+                type="number"
+                step="0.5"
+                placeholder={autoHourlyRate ? `Oto: ${autoHourlyRate}` : 'Otomatik'}
+                value={overtimeWage}
+                onChange={(e) => setOvertimeWage(e.target.value)}
+              />
+              {autoHourlyRate ? (
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Boşsa otomatik: {autoHourlyRate} TL/sa
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <Input
+                label="Kota (Kişi)"
+                type="number"
+                disabled={unlimitedQuota}
+                placeholder="Sınırsız"
+                value={unlimitedQuota ? '' : quota}
+                onChange={(e) => setQuota(e.target.value)}
+              />
+              <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={unlimitedQuota}
+                  onChange={(e) => setUnlimitedQuota(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300"
+                />
+                <span>Sınırsız Kota</span>
+              </label>
+            </div>
+          </div>
+
           <Input
             label="Çalışana Not (Opsiyonel)"
             placeholder="Örn. Bugün 18:30 erken çıkış"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <Button type="submit" fullWidth>
-            Vardiyayı Aç
+          <Button type="submit" fullWidth disabled={busyAction === 'create'}>
+            {busyAction === 'create'
+              ? 'Kaydediliyor...'
+              : repeatMode === 'daily'
+                ? 'Sabit Vardiyayı Kaydet & Aç'
+                : 'Vardiyayı Aç'}
           </Button>
         </form>
       </Modal>
@@ -389,12 +1122,21 @@ export function HrShiftsPage() {
               value={editWage}
               onChange={(e) => setEditWage(e.target.value)}
             />
-            <Input
-              label="Mesai Ücreti (TL/sa)"
-              type="number"
-              value={editOvertimeWage}
-              onChange={(e) => setEditOvertimeWage(e.target.value)}
-            />
+            <div>
+              <Input
+                label="Saatlik / Mesai (Opsiyonel)"
+                type="number"
+                step="0.5"
+                placeholder={editAutoHourlyRate ? `Oto: ${editAutoHourlyRate}` : 'Otomatik'}
+                value={editOvertimeWage}
+                onChange={(e) => setEditOvertimeWage(e.target.value)}
+              />
+              {editAutoHourlyRate ? (
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Boşsa otomatik: {editAutoHourlyRate} TL/sa
+                </p>
+              ) : null}
+            </div>
           </div>
           <Input
             label="Çalışan Ekranında Görünecek Not"
@@ -414,8 +1156,8 @@ export function HrShiftsPage() {
               <option value="locked">Dönem Kilitli (Puantaj Düzenlenemez)</option>
             </select>
           </div>
-          <Button type="submit" fullWidth>
-            Güncelle ve Çalışana Yansıt
+          <Button type="submit" fullWidth disabled={busyAction === 'edit'}>
+            {busyAction === 'edit' ? 'Güncelleniyor...' : 'Güncelle ve Çalışana Yansıt'}
           </Button>
         </form>
       </Modal>

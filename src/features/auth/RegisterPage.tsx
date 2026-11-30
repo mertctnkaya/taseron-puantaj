@@ -5,16 +5,18 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useToast } from '@/components/ui/Toast';
 import { formatTrPhoneDisplay, sendMockOtp, smsMode, verifyMockOtp } from '@/lib/smsOtp';
 
 export function RegisterPage() {
-  const { registerUser } = useAuth();
+  const { registerUser, checkRegistrationAvailable } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [role, setRole] = useState<'worker' | 'hr'>('worker');
-  const [fullName, setFullName] = useState('');
-  const [hrCompanyName, setHrCompanyName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,7 +26,6 @@ export function RegisterPage() {
   const [otpCode, setOtpCode] = useState('');
   const [mockHintCode, setMockHintCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -35,69 +36,73 @@ export function RegisterPage() {
 
   async function handleFormSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
-    if (fullName.trim().length < 3) {
-      setError('Lütfen adınızı ve soyadınızı eksiksiz yazın.');
+    if (firstName.trim().length < 2) {
+      toast.error('Lütfen adınızı eksiksiz yazın.');
+      return;
+    }
+    if (lastName.trim().length < 2) {
+      toast.error('Lütfen soyadınızı eksiksiz yazın.');
       return;
     }
     if (phone.replace(/\D/g, '').length < 10) {
-      setError('Lütfen geçerli bir cep telefonu numarası girin (05XX...).');
+      toast.error('Lütfen geçerli bir cep telefonu numarası girin (05XX...).');
       return;
     }
     if (password.length < 8) {
-      setError('Şifreniz en az 8 karakter olmalıdır.');
-      return;
-    }
-    if (role === 'hr' && hrCompanyName.trim().length < 2) {
-      setError('Lütfen İK / Taşeron firma adını girin.');
+      toast.error('Şifreniz en az 8 karakter olmalıdır.');
       return;
     }
     if (!kvkkAccepted) {
-      setError('Devam etmek için KVKK aydınlatma metnini onaylamalısınız.');
+      toast.error('Devam etmek için KVKK aydınlatma metnini onaylamalısınız.');
       return;
     }
 
     setSubmitting(true);
     try {
+      await checkRegistrationAvailable(email, phone);
       const res = await sendMockOtp(phone);
       setMockHintCode(res.devCode);
       setCooldown(res.cooldownSec);
       setStep('otp');
+      toast.info('Doğrulama kodu oluşturuldu.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SMS doğrulama kodu gönderilemedi.');
+      toast.error(err instanceof Error ? err.message : 'SMS doğrulama kodu gönderilemedi.');
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleResendOtp() {
-    setError('');
     try {
       const res = await sendMockOtp(phone);
       setMockHintCode(res.devCode);
       setCooldown(res.cooldownSec);
+      toast.info('Yeni doğrulama kodu gönderildi.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kod tekrar gönderilemedi.');
+      toast.error(err instanceof Error ? err.message : 'Kod tekrar gönderilemedi.');
     }
   }
 
   async function handleOtpSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
     setSubmitting(true);
     try {
       await verifyMockOtp(phone, otpCode);
+      const cleanFirst = firstName.trim();
+      const cleanLast = lastName.trim();
       await registerUser({
-        fullName,
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        fullName: `${cleanFirst} ${cleanLast}`,
         phone,
         email,
         password,
-        role,
-        hrCompanyName: role === 'hr' ? hrCompanyName : undefined,
+        role: 'worker',
       });
+      toast.success('Hesabınız başarıyla oluşturuldu.');
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Doğrulama başarısız.');
+      toast.error(err instanceof Error ? err.message : 'Doğrulama başarısız.');
     } finally {
       setSubmitting(false);
     }
@@ -105,6 +110,7 @@ export function RegisterPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#f3f4f6] px-4 py-8">
+      <ThemeToggle className="fixed right-4 top-4 z-40 h-11 w-11" />
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white">
@@ -119,53 +125,22 @@ export function RegisterPage() {
         <Card>
           {step === 'form' ? (
             <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div>
-                <span className="mb-1.5 block text-sm font-semibold text-gray-800">
-                  Hesap Türü
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRole('worker')}
-                    className={`min-h-[48px] rounded-lg border px-3 text-sm font-semibold ${
-                      role === 'worker'
-                        ? 'border-slate-800 bg-slate-800 text-white'
-                        : 'border-gray-300 bg-white text-gray-700'
-                    }`}
-                  >
-                    Çalışan (Yevmiyeci)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole('hr')}
-                    className={`min-h-[48px] rounded-lg border px-3 text-sm font-semibold ${
-                      role === 'hr'
-                        ? 'border-slate-800 bg-slate-800 text-white'
-                        : 'border-gray-300 bg-white text-gray-700'
-                    }`}
-                  >
-                    İK / Taşeron Firma
-                  </button>
-                </div>
-              </div>
-
-              {role === 'hr' ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
-                  label="İK / Taşeron Firma Adı"
-                  placeholder="Örn. Detay İnsan Kaynakları"
-                  value={hrCompanyName}
-                  onChange={(e) => setHrCompanyName(e.target.value)}
+                  label="Ad"
+                  placeholder="Örn. Ahmet"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
                   required
                 />
-              ) : null}
-
-              <Input
-                label="Ad Soyad"
-                placeholder="Örn. Ahmet Yılmaz"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-              />
+                <Input
+                  label="Soyad"
+                  placeholder="Örn. Yılmaz"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  required
+                />
+              </div>
 
               <Input
                 label="Cep Telefonu"
@@ -221,12 +196,6 @@ export function RegisterPage() {
                 </span>
               </label>
 
-              {error ? (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800">
-                  {error}
-                </div>
-              ) : null}
-
               <Button type="submit" fullWidth disabled={submitting}>
                 {submitting ? 'Kod Gönderiliyor...' : 'SMS Doğrulama Kodu Gönder'}
               </Button>
@@ -265,12 +234,6 @@ export function RegisterPage() {
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 required
               />
-
-              {error ? (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800">
-                  {error}
-                </div>
-              ) : null}
 
               <Button type="submit" variant="success" fullWidth disabled={submitting}>
                 <CheckCircle2 className="h-5 w-5" />
