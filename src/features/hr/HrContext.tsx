@@ -12,6 +12,14 @@ import {
   type DbCorridorTemplateStopRow,
 } from '@/lib/supabaseMappers';
 import { useAuth } from '@/features/auth/AuthContext';
+
+function getLocalTodayIso(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 import type {
   ActualAttendanceStatus,
   Announcement,
@@ -271,18 +279,32 @@ export function HrProvider({ children }: { children: ReactNode }) {
     isSupabaseConfigured ? createEmptyDb() : loadDemoDb(),
   );
 
+  const userId = user?.id;
+
   const refreshRemote = useCallback(async () => {
-    if (!isSupabaseConfigured || !supabase || !user) return;
+    if (!isSupabaseConfigured || !supabase || !userId) return;
     const sb = supabase;
 
-    const { data: myMemberRow } = await sb
-      .from('hr_members')
-      .select('id, hr_org_id, role')
-      .eq('profile_id', user.id)
-      .eq('is_active', true)
-      .limit(1)
-      .maybeSingle();
+    // Round 1: üyelik + org'dan bağımsız global lookup'ları paralel çek
+    const [myMemberRes, factoriesRes, stopsRes, corridorsRes, corridorStopsRes] = await Promise.all([
+      sb
+        .from('hr_members')
+        .select('id, hr_org_id, role')
+        .eq('profile_id', userId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle(),
+      sb.from('factories').select('*').order('name', { ascending: true }),
+      sb
+        .from('master_stops')
+        .select('*')
+        .eq('is_archived', false)
+        .order('unique_worker_count', { ascending: false }),
+      sb.from('corridor_templates').select('*'),
+      sb.from('corridor_template_stops').select('*').order('stop_order', { ascending: true }),
+    ]);
 
+    const myMemberRow = myMemberRes.data;
     if (!myMemberRow) {
       setDb(createEmptyDb());
       return;
@@ -290,16 +312,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
 
     const orgId = myMemberRow.hr_org_id as string;
 
-    const [
-      orgRes,
-      membersRes,
-      linksRes,
-      factoriesRes,
-      stopsRes,
-      corridorsRes,
-      corridorStopsRes,
-      workerMemRes,
-    ] = await Promise.all([
+    // Round 2: org bazlı veriler
+    const [orgRes, membersRes, linksRes, workerMemRes] = await Promise.all([
       sb.from('hr_organizations').select('*').eq('id', orgId).single(),
       sb
         .from('hr_members')
@@ -311,14 +325,6 @@ export function HrProvider({ children }: { children: ReactNode }) {
         .eq('hr_org_id', orgId)
         .eq('is_active', true)
         .order('created_at', { ascending: true }),
-      sb.from('factories').select('*').order('name', { ascending: true }),
-      sb
-        .from('master_stops')
-        .select('*')
-        .eq('is_archived', false)
-        .order('unique_worker_count', { ascending: false }),
-      sb.from('corridor_templates').select('*'),
-      sb.from('corridor_template_stops').select('*').order('stop_order', { ascending: true }),
       sb
         .from('hr_worker_memberships')
         .select(
@@ -343,68 +349,92 @@ export function HrProvider({ children }: { children: ReactNode }) {
     const rawMemberships = (workerMemRes.data || []) as RawMembershipRow[];
     const workerIds = Array.from(new Set(rawMemberships.map((m) => m.worker_id)));
 
-    const [supStopsRes, routesRes, shiftsRes, annRes, reqRes, docsRes, templatesRes, shiftTemplatesRes] =
-      await Promise.all([
-        workspaceIds.length > 0
-          ? sb
-              .from('hr_supported_stops')
-              .select('workspace_id, master_stop_id, is_enabled')
-              .in('workspace_id', workspaceIds)
-              .eq('is_enabled', true)
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('shuttle_routes')
-              .select('*')
-              .in('workspace_id', workspaceIds)
-              .order('created_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('shift_instances')
-              .select('*')
-              .in('workspace_id', workspaceIds)
-              .order('shift_date', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('announcements')
-              .select('*, profiles:created_by(full_name)')
-              .in('workspace_id', workspaceIds)
-              .order('created_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('stop_requests')
-              .select('*, profiles:requested_by(full_name)')
-              .in('workspace_id', workspaceIds)
-              .order('created_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workerIds.length > 0
-          ? sb
-              .from('worker_documents')
-              .select('*')
-              .in('worker_id', workerIds)
-              .order('uploaded_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('hr_route_templates')
-              .select('*')
-              .in('workspace_id', workspaceIds)
-              .order('created_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        workspaceIds.length > 0
-          ? sb
-              .from('hr_shift_templates')
-              .select('*')
-              .in('workspace_id', workspaceIds)
-              .order('created_at', { ascending: true })
-          : Promise.resolve({ data: [] }),
-      ]);
+    // Round 3: workspace & worker detayları (nested select ile Round 4 ortadan kalkar)
+    const [
+      supStopsRes,
+      routesRes,
+      shiftsRes,
+      tripsRes,
+      annRes,
+      reqRes,
+      docsRes,
+      templatesRes,
+      shiftTemplatesRes,
+    ] = await Promise.all([
+      workspaceIds.length > 0
+        ? sb
+            .from('hr_supported_stops')
+            .select('workspace_id, master_stop_id, is_enabled')
+            .in('workspace_id', workspaceIds)
+            .eq('is_enabled', true)
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('shuttle_routes')
+            .select('*, shuttle_route_stops(*)')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('shift_instances')
+            .select('*, attendance_records(*)')
+            .in('workspace_id', workspaceIds)
+            .order('shift_date', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('shift_shuttle_trips')
+            .select('*')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: true })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('announcements')
+            .select('*, profiles:created_by(full_name)')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('stop_requests')
+            .select('*, profiles:requested_by(full_name)')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workerIds.length > 0
+        ? sb
+            .from('worker_documents')
+            .select('*')
+            .in('worker_id', workerIds)
+            .order('uploaded_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('hr_route_templates')
+            .select('*')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('hr_shift_templates')
+            .select('*')
+            .in('workspace_id', workspaceIds)
+            .order('created_at', { ascending: true })
+        : Promise.resolve({ data: [] }),
+    ]);
 
-    const rawRoutes = (routesRes.data || []) as Array<Omit<ShuttleRoute, 'stops'>>;
-    let rawShifts = (shiftsRes.data || []) as RawShiftRow[];
+    type RawRouteWithStops = Omit<ShuttleRoute, 'stops'> & {
+      shuttle_route_stops?: RawRouteStopRow[] | null;
+    };
+    type RawShiftWithAttendance = RawShiftRow & {
+      attendance_records?: RawAttendanceRow[] | null;
+    };
+
+    const rawRoutes = (routesRes.data || []) as RawRouteWithStops[];
+    let rawShifts = (shiftsRes.data || []) as RawShiftWithAttendance[];
     const shiftTemplates: HrShiftTemplate[] = (
       (shiftTemplatesRes.data || []) as Array<
         Omit<HrShiftTemplate, 'planned_start_time' | 'planned_end_time' | 'cancel_cutoff_time'> & {
@@ -424,7 +454,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
     }));
 
     // Aktif sabit günlük vardiya şablonları için bugünkü tarih henüz yoksa otomatik oluştur
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalTodayIso();
     const missingTodayTemplates = shiftTemplates.filter(
       (tpl) =>
         tpl.is_active &&
@@ -448,42 +478,20 @@ export function HrProvider({ children }: { children: ReactNode }) {
           cancel_cutoff_at: cutoffIso,
           schedule_note: tpl.schedule_note,
           status: 'open',
-          created_by: user.id,
+          created_by: userId,
         };
       });
-      await sb.from('shift_instances').insert(insertPayloads);
-      const refreshedShifts = await sb
+      const { data: insertedShifts } = await sb
         .from('shift_instances')
-        .select('*')
-        .in('workspace_id', workspaceIds)
-        .order('shift_date', { ascending: false });
-      if (refreshedShifts.data) {
-        rawShifts = refreshedShifts.data as RawShiftRow[];
+        .insert(insertPayloads)
+        .select('*');
+      if (insertedShifts && insertedShifts.length > 0) {
+        rawShifts = [
+          ...(insertedShifts as RawShiftRow[]).map((s) => ({ ...s, attendance_records: [] })),
+          ...rawShifts,
+        ];
       }
     }
-
-    const routeIds = rawRoutes.map((r) => r.id);
-    const shiftIds = rawShifts.map((s) => s.id);
-
-    const [routeStopsRes, attendanceRes, tripsRes] = await Promise.all([
-      routeIds.length > 0
-        ? sb
-            .from('shuttle_route_stops')
-            .select('*')
-            .in('route_id', routeIds)
-            .order('stop_order', { ascending: true })
-        : Promise.resolve({ data: [] }),
-      shiftIds.length > 0
-        ? sb.from('attendance_records').select('*').in('shift_instance_id', shiftIds)
-        : Promise.resolve({ data: [] }),
-      shiftIds.length > 0
-        ? sb
-            .from('shift_shuttle_trips')
-            .select('*')
-            .in('shift_instance_id', shiftIds)
-            .order('created_at', { ascending: true })
-        : Promise.resolve({ data: [] }),
-    ]);
 
     const orgRow = orgRes.data as HrOrganization | null;
     const hrMembers: HrMember[] = ((membersRes.data || []) as RawHrMemberRow[]).map((m) => ({
@@ -510,25 +518,27 @@ export function HrProvider({ children }: { children: ReactNode }) {
       supportedMap[row.workspace_id].push(stop.slug);
     }
 
-    const rawRouteStops = (routeStopsRes.data || []) as RawRouteStopRow[];
-    const shuttleRoutes: ShuttleRoute[] = rawRoutes.map((r) => ({
-      ...r,
-      service_districts: Array.isArray(r.service_districts) ? r.service_districts : [],
-      stops: rawRouteStops
-        .filter((rs) => rs.route_id === r.id)
-        .sort((a, b) => a.stop_order - b.stop_order)
-        .map((rs) => {
-          const stop = stopById.get(rs.master_stop_id);
-          return {
-            id: rs.id,
-            route_id: rs.route_id,
-            stop_slug: stop?.slug || rs.master_stop_id,
-            stop_name: stop?.canonical_name || 'Durak',
-            stop_order: rs.stop_order,
-            pickup_time: trimTimeNullable(rs.pickup_time),
-          };
-        }),
-    }));
+    const shuttleRoutes: ShuttleRoute[] = rawRoutes.map((row) => {
+      const { shuttle_route_stops: embeddedStops, ...r } = row;
+      return {
+        ...r,
+        service_districts: Array.isArray(r.service_districts) ? r.service_districts : [],
+        stops: (embeddedStops || [])
+          .slice()
+          .sort((a, b) => a.stop_order - b.stop_order)
+          .map((rs) => {
+            const stop = stopById.get(rs.master_stop_id);
+            return {
+              id: rs.id,
+              route_id: rs.route_id,
+              stop_slug: stop?.slug || rs.master_stop_id,
+              stop_name: stop?.canonical_name || 'Durak',
+              stop_order: rs.stop_order,
+              pickup_time: trimTimeNullable(rs.pickup_time),
+            };
+          }),
+      };
+    });
 
     const routeTemplates: HrRouteTemplate[] = (
       (templatesRes.data || []) as HrRouteTemplate[]
@@ -603,8 +613,11 @@ export function HrProvider({ children }: { children: ReactNode }) {
       };
     });
 
-    const attendance: AttendanceRecord[] = ((attendanceRes.data || []) as RawAttendanceRow[]).map(
-      (a) => {
+    const rawAttendanceRows: RawAttendanceRow[] = rawShifts.flatMap(
+      (s) => s.attendance_records || [],
+    );
+
+    const attendance: AttendanceRecord[] = rawAttendanceRows.map((a) => {
         const mem = membershipByWorker.get(a.worker_id);
         const stopObj = a.override_stop_id
           ? stopById.get(a.override_stop_id)
@@ -708,7 +721,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       stopRequests,
       documents: (docsRes.data || []) as WorkerDocument[],
     });
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     refreshRemote();
@@ -762,7 +775,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
   // Demo modda aktif günlük şablonların bugünkü vardiyasını otomatik oluştur
   useEffect(() => {
     if (isSupabaseConfigured || !activeWorkspaceId || shiftTemplates.length === 0) return;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalTodayIso();
     const missing = shiftTemplates.filter(
       (tpl) =>
         tpl.is_active &&
@@ -1710,7 +1723,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
     const resolvedOvertime =
       payload.overtime_hourly_wage_tl ??
       calculateHourlyRate(payload.daily_wage_tl, payload.planned_start_time, payload.planned_end_time);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalTodayIso();
 
     if (isSupabaseConfigured && supabase) {
       const { data: tpl, error } = await supabase
@@ -1817,26 +1830,92 @@ export function HrProvider({ children }: { children: ReactNode }) {
   }
 
   async function toggleShiftTemplateActive(templateId: string, isActive: boolean) {
+    const tpl = (db.shiftTemplates || []).find((t) => t.id === templateId);
+    const todayStr = getLocalTodayIso();
+    const alreadyExistsToday = db.shifts.some(
+      (s) => s.shift_date === todayStr && s.template_id === templateId,
+    );
+
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase
         .from('hr_shift_templates')
         .update({ is_active: isActive })
         .eq('id', templateId);
       if (error) throw new Error(error.message);
+
+      let newShift: ShiftInstance | null = null;
+      if (isActive && tpl && !alreadyExistsToday) {
+        const cutoffIso = new Date(
+          `${todayStr}T${tpl.cancel_cutoff_time || '20:30'}:00`,
+        ).toISOString();
+        const { data: createdShift, error: shiftErr } = await supabase
+          .from('shift_instances')
+          .insert({
+            workspace_id: tpl.workspace_id,
+            template_id: tpl.id,
+            title: tpl.title,
+            shift_date: todayStr,
+            planned_start_time: tpl.planned_start_time,
+            planned_end_time: tpl.planned_end_time,
+            daily_wage_tl: tpl.daily_wage_tl,
+            overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
+            quota: tpl.quota,
+            cancel_cutoff_at: cutoffIso,
+            schedule_note: tpl.schedule_note,
+            status: 'open',
+            created_by: user?.id || null,
+          })
+          .select('*')
+          .single();
+        if (!shiftErr && createdShift) {
+          newShift = mapSingleShift(createdShift as RawShiftRow);
+        }
+      }
+
       setDb((prev) => ({
         ...prev,
         shiftTemplates: (prev.shiftTemplates || []).map((t) =>
           t.id === templateId ? { ...t, is_active: isActive } : t,
         ),
+        shifts: newShift ? [newShift, ...prev.shifts] : prev.shifts,
       }));
       return;
     }
-    commitDemo((prev) => ({
-      ...prev,
-      shiftTemplates: (prev.shiftTemplates || []).map((t) =>
-        t.id === templateId ? { ...t, is_active: isActive } : t,
-      ),
-    }));
+
+    commitDemo((prev) => {
+      const targetTpl = (prev.shiftTemplates || []).find((t) => t.id === templateId);
+      const existsInPrev = prev.shifts.some(
+        (s) => s.shift_date === todayStr && s.template_id === templateId,
+      );
+      const createdToday: ShiftInstance | null =
+        isActive && targetTpl && !existsInPrev
+          ? {
+              id: `si-${targetTpl.id}-${todayStr}`,
+              workspace_id: targetTpl.workspace_id,
+              template_id: targetTpl.id,
+              title: targetTpl.title,
+              shift_date: todayStr,
+              planned_start_time: targetTpl.planned_start_time,
+              planned_end_time: targetTpl.planned_end_time,
+              actual_start_time: null,
+              actual_end_time: null,
+              daily_wage_tl: targetTpl.daily_wage_tl,
+              overtime_hourly_wage_tl: targetTpl.overtime_hourly_wage_tl,
+              schedule_note: targetTpl.schedule_note,
+              cancel_cutoff_at: `${todayStr}T${targetTpl.cancel_cutoff_time || '20:30'}:00`,
+              quota: targetTpl.quota,
+              status: 'open',
+            }
+          : null;
+
+      return {
+        ...prev,
+        shiftTemplates: (prev.shiftTemplates || []).map((t) =>
+          t.id === templateId ? { ...t, is_active: isActive } : t,
+        ),
+        shifts: createdToday ? [createdToday, ...prev.shifts] : prev.shifts,
+      };
+    });
   }
 
   async function deleteShiftTemplate(templateId: string) {

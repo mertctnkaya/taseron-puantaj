@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { loadDemoDb, saveDemoDb } from '@/lib/demoStore';
 import { normalizeTrPhone } from '@/lib/smsOtp';
@@ -31,6 +31,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (savedId) {
           const db = loadDemoDb();
           const found = db.users.find((u) => u.id === savedId) || null;
+          loadedUserIdRef.current = found?.id ?? null;
           if (active) setUser(found);
         }
         if (active) setLoading(false);
@@ -54,7 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .select('*')
           .eq('id', data.session.user.id)
           .single();
-        if (active) setUser((profile as Profile) || null);
+        const resolved = (profile as Profile) || null;
+        loadedUserIdRef.current = resolved?.id ?? data.session.user.id;
+        if (active) setUser(resolved);
       }
       if (active) setLoading(false);
     }
@@ -62,9 +66,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     init();
 
     if (isSupabaseConfigured && supabase) {
-      const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const { data: sub } = supabase.auth.onAuthStateChange(async (event, session) => {
         if (!session?.user) {
+          loadedUserIdRef.current = null;
           setUser(null);
+          setLoading(false);
+          return;
+        }
+        if (event === 'INITIAL_SESSION') {
+          return;
+        }
+        if (
+          loadedUserIdRef.current === session.user.id &&
+          (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')
+        ) {
           return;
         }
         const { data: profile } = await supabase!
@@ -72,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .select('*')
           .eq('id', session.user.id)
           .single();
-        setUser((profile as Profile) || null);
+        const resolved = (profile as Profile) || null;
+        loadedUserIdRef.current = resolved?.id ?? session.user.id;
+        setUser(resolved);
       });
       return () => {
         active = false;
@@ -97,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Şifre hatalı.');
       }
       localStorage.setItem(DEMO_SESSION_KEY, found.id);
+      loadedUserIdRef.current = found.id;
       setUser(found);
       return;
     }
@@ -114,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'Profil bilgisi yüklenemedi: ' + (profileErr?.message || 'Profil kaydı bulunamadı.'),
         );
       }
+      loadedUserIdRef.current = (profile as Profile).id;
       setUser(profile as Profile);
     }
   }
@@ -130,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Şifre hatalı.');
       }
       localStorage.setItem(DEMO_SESSION_KEY, found.id);
+      loadedUserIdRef.current = found.id;
       setUser(found);
       return;
     }
@@ -150,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'Profil bilgisi yüklenemedi: ' + (profileErr?.message || 'Profil kaydı bulunamadı.'),
         );
       }
+      loadedUserIdRef.current = (profile as Profile).id;
       setUser(profile as Profile);
     }
   }
@@ -244,6 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       saveDemoDb(db);
       localStorage.setItem(DEMO_SESSION_KEY, newId);
+      loadedUserIdRef.current = newProfile.id;
       setUser(newProfile);
       return;
     }
@@ -278,7 +300,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .select('*')
         .eq('id', data.session.user.id)
         .single();
-      setUser((profile as Profile) || null);
+      const resolved = (profile as Profile) || null;
+      loadedUserIdRef.current = resolved?.id ?? data.session.user.id;
+      setUser(resolved);
     }
   }
 
@@ -329,6 +353,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const target = db.users.find((u) => u.system_role === role);
     if (target) {
       localStorage.setItem(DEMO_SESSION_KEY, target.id);
+      loadedUserIdRef.current = target.id;
       setUser(target);
     }
   }
@@ -338,6 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
     }
     localStorage.removeItem(DEMO_SESSION_KEY);
+    loadedUserIdRef.current = null;
     setUser(null);
   }
 

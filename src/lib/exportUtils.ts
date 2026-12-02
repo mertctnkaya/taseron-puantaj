@@ -1,7 +1,19 @@
-import * as XLSX from 'xlsx-js-style';
 import { formatTrIbanDisplay } from '@/lib/bankUtils';
 import { formatLocalPhone, toWhatsAppUrl } from '@/lib/phoneUtils';
 import type { AttendanceRecord, ShiftInstance, ShuttleRoute } from '@/types/database';
+
+type XlsxModule = typeof import('xlsx-js-style');
+type XlsxWorkSheet = import('xlsx-js-style').WorkSheet;
+
+let xlsxPromise: Promise<XlsxModule> | null = null;
+function loadXlsx(): Promise<XlsxModule> {
+  if (!xlsxPromise) {
+    xlsxPromise = import('xlsx-js-style').then(
+      (mod) => ((mod as unknown as { default?: XlsxModule }).default ?? mod) as XlsxModule,
+    );
+  }
+  return xlsxPromise;
+}
 
 interface TableStyleOptions {
   rowCount: number;
@@ -25,7 +37,7 @@ const HEADER_BORDER = {
   right: { style: 'thin' as const, color: { rgb: '334155' } },
 };
 
-function applyTableStyles(ws: XLSX.WorkSheet, options: TableStyleOptions): void {
+function applyTableStyles(XLSX: XlsxModule, ws: XlsxWorkSheet, options: TableStyleOptions): void {
   const { rowCount, colCount, centeredCols, phoneCol, rawPhones } = options;
   const centeredSet = new Set(centeredCols);
   const rowsMeta: Array<{ hpt: number }> = [{ hpt: 28 }];
@@ -147,12 +159,13 @@ export function formatShuttleWhatsAppText(
   return `${header}\n${body}`;
 }
 
-export function exportShuttleExcel(
+export async function exportShuttleExcel(
   factoryName: string,
   shiftDate: string,
   route: ShuttleRoute,
   rows: ShuttlePassengerRow[],
-): void {
+): Promise<void> {
+  const XLSX = await loadXlsx();
   const sheetRows = rows.map((r, idx) => ({
     'Sıra': idx + 1,
     'Alış Saati': r.pickupTime,
@@ -171,7 +184,7 @@ export function exportShuttleExcel(
     { wch: 17 },
     { wch: 28 },
   ];
-  applyTableStyles(ws, {
+  applyTableStyles(XLSX, ws, {
     rowCount: sheetRows.length,
     colCount: 6,
     centeredCols: [0, 1, 4],
@@ -203,11 +216,12 @@ const intentLabels: Record<AttendanceRecord['intent_status'], string> = {
   no_response: 'Yanıt Yok',
 };
 
-export function exportPuantajExcel(
+export async function exportPuantajExcel(
   factoryName: string,
   shift: ShiftInstance,
   records: AttendanceRecord[],
-): void {
+): Promise<void> {
+  const XLSX = await loadXlsx();
   const start = shift.actual_start_time || shift.planned_start_time;
   const end = shift.actual_end_time || shift.planned_end_time;
 
@@ -249,7 +263,7 @@ export function exportPuantajExcel(
     { wch: 24 },
     { wch: 24 },
   ];
-  applyTableStyles(ws, {
+  applyTableStyles(XLSX, ws, {
     rowCount: sheetRows.length,
     colCount: 16,
     centeredCols: [0, 2, 6, 7, 10, 11, 12, 13],
@@ -280,12 +294,13 @@ export interface MonthlyAccountingRow {
   totalWageTl: number;
 }
 
-export function exportMonthlyAccountingExcel(
+export async function exportMonthlyAccountingExcel(
   factoryName: string,
   startDate: string,
   endDate: string,
   rows: MonthlyAccountingRow[],
-): void {
+): Promise<void> {
+  const XLSX = await loadXlsx();
   const sheetRows = rows.map((r, idx) => ({
     'Sıra': idx + 1,
     'Ad Soyad': r.workerName,
@@ -345,7 +360,7 @@ export function exportMonthlyAccountingExcel(
     { wch: 20 },
   ];
 
-  applyTableStyles(ws, {
+  applyTableStyles(XLSX, ws, {
     rowCount: sheetRows.length,
     colCount: 12,
     centeredCols: [0, 2, 5, 6, 7, 8, 9, 10, 11],

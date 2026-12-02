@@ -167,16 +167,18 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const userId = user?.id;
+
   const refreshRemote = useCallback(async () => {
-    if (!isSupabaseConfigured || !supabase || !user) return;
+    if (!isSupabaseConfigured || !supabase || !userId) return;
     const sb = supabase;
 
-    const [profileRes, memRes, stopsRes, docsRes, absRes] = await Promise.all([
-      sb.from('profiles').select('*').eq('id', user.id).single(),
+    const [profileRes, memRes, stopsRes, docsRes, absRes, attRes] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', userId).single(),
       sb
         .from('hr_worker_memberships')
         .select('*')
-        .eq('worker_id', user.id)
+        .eq('worker_id', userId)
         .eq('status', 'active')
         .order('joined_at', { ascending: false }),
       sb
@@ -187,13 +189,14 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       sb
         .from('worker_documents')
         .select('*')
-        .eq('worker_id', user.id)
+        .eq('worker_id', userId)
         .order('uploaded_at', { ascending: false }),
       sb
         .from('worker_absences')
         .select('*')
-        .eq('worker_id', user.id)
+        .eq('worker_id', userId)
         .order('created_at', { ascending: false }),
+      sb.from('attendance_records').select('*').eq('worker_id', userId),
     ]);
 
     const profile = profileRes.data as Profile | null;
@@ -219,84 +222,83 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
           .filter((x): x is string => Boolean(x)),
       ),
     );
+    const activeRawMem = rawMemberships.find((m) => m.is_currently_active) || null;
+    const activeWsId = activeRawMem?.assigned_workspace_id || '';
 
-    const [orgsRes, linksRes] = await Promise.all([
+    const [
+      orgsRes,
+      linksRes,
+      supStopsRes,
+      routesRes,
+      shiftsRes,
+      annRes,
+      tripsRes,
+    ] = await Promise.all([
       orgIds.length > 0
         ? sb.from('hr_organizations').select('*').in('id', orgIds)
         : Promise.resolve({ data: [] }),
       assignedWsIds.length > 0
-        ? sb.from('factory_hr_links').select('*').in('id', assignedWsIds)
+        ? sb.from('factory_hr_links').select('*, factories(*)').in('id', assignedWsIds)
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('hr_supported_stops')
+            .select('workspace_id, master_stop_id')
+            .eq('workspace_id', activeWsId)
+            .eq('is_enabled', true)
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('shuttle_routes')
+            .select('*, shuttle_route_stops(*)')
+            .eq('workspace_id', activeWsId)
+            .eq('is_active', true)
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('shift_instances')
+            .select('*')
+            .eq('workspace_id', activeWsId)
+            .order('shift_date', { ascending: true })
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('announcements')
+            .select('*, profiles:created_by(full_name)')
+            .eq('workspace_id', activeWsId)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('shift_shuttle_trips')
+            .select('*')
+            .eq('workspace_id', activeWsId)
+            .eq('status', 'published')
         : Promise.resolve({ data: [] }),
     ]);
 
     const hrOrgs = (orgsRes.data || []) as HrOrganization[];
-    const links = (linksRes.data || []) as FactoryHrLink[];
-    const factoryIds = Array.from(new Set(links.map((l) => l.factory_id)));
-
-    const factoriesRes =
-      factoryIds.length > 0
-        ? await sb.from('factories').select('*').in('id', factoryIds)
-        : { data: [] };
-    const factories = (factoriesRes.data || []) as Factory[];
+    type RawLinkWithFactory = FactoryHrLink & { factories?: Factory | Factory[] | null };
+    const factoryMap = new Map<string, Factory>();
+    const links: FactoryHrLink[] = ((linksRes.data || []) as RawLinkWithFactory[]).map((row) => {
+      const { factories: embeddedFac, ...linkOnly } = row;
+      const facObj = Array.isArray(embeddedFac) ? embeddedFac[0] : embeddedFac;
+      if (facObj && facObj.id) {
+        factoryMap.set(facObj.id, facObj);
+      }
+      return linkOnly;
+    });
+    const factories = Array.from(factoryMap.values());
 
     const orgById = new Map(hrOrgs.map((o) => [o.id, o]));
     const linkById = new Map(links.map((l) => [l.id, l]));
     const factoryById = new Map(factories.map((f) => [f.id, f]));
 
-    const activeRawMem = rawMemberships.find((m) => m.is_currently_active) || null;
-    const activeWsId = activeRawMem?.assigned_workspace_id || '';
-
-    const [supStopsRes, routesRes, shiftsRes, annRes, tripsRes] = activeWsId
-      ? await Promise.all([
-          sb
-            .from('hr_supported_stops')
-            .select('workspace_id, master_stop_id')
-            .eq('workspace_id', activeWsId)
-            .eq('is_enabled', true),
-          sb
-            .from('shuttle_routes')
-            .select('*')
-            .eq('workspace_id', activeWsId)
-            .eq('is_active', true),
-          sb
-            .from('shift_instances')
-            .select('*')
-            .eq('workspace_id', activeWsId)
-            .order('shift_date', { ascending: true }),
-          sb
-            .from('announcements')
-            .select('*, profiles:created_by(full_name)')
-            .eq('workspace_id', activeWsId)
-            .order('created_at', { ascending: false }),
-          sb
-            .from('shift_shuttle_trips')
-            .select('*')
-            .eq('workspace_id', activeWsId)
-            .eq('status', 'published'),
-        ])
-      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
-
-    const rawRoutes = (routesRes.data || []) as Array<Omit<ShuttleRoute, 'stops'>>;
     const rawShifts = (shiftsRes.data || []) as RawShiftRow[];
-    const routeIds = rawRoutes.map((r) => r.id);
-    const shiftIds = rawShifts.map((s) => s.id);
-
-    const [routeStopsRes, attRes] = await Promise.all([
-      routeIds.length > 0
-        ? sb
-            .from('shuttle_route_stops')
-            .select('*')
-            .in('route_id', routeIds)
-            .order('stop_order', { ascending: true })
-        : Promise.resolve({ data: [] }),
-      shiftIds.length > 0
-        ? sb
-            .from('attendance_records')
-            .select('*')
-            .eq('worker_id', user.id)
-            .in('shift_instance_id', shiftIds)
-        : Promise.resolve({ data: [] }),
-    ]);
+    const shiftIdSet = new Set(rawShifts.map((s) => s.id));
+    const filteredAttendanceRows = ((attRes.data || []) as RawAttendanceRow[]).filter((a) =>
+      shiftIdSet.has(a.shift_instance_id),
+    );
 
     const supportedMap: Record<string, string[]> = {};
     if (activeWsId) {
@@ -307,24 +309,31 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         .filter((s): s is string => Boolean(s));
     }
 
-    const rawRouteStops = (routeStopsRes.data || []) as RawRouteStopRow[];
-    const shuttleRoutes: ShuttleRoute[] = rawRoutes.map((r) => ({
-      ...r,
-      stops: rawRouteStops
-        .filter((rs) => rs.route_id === r.id)
-        .sort((a, b) => a.stop_order - b.stop_order)
-        .map((rs) => {
-          const stop = stopById.get(rs.master_stop_id);
-          return {
-            id: rs.id,
-            route_id: rs.route_id,
-            stop_slug: stop?.slug || rs.master_stop_id,
-            stop_name: stop?.canonical_name || 'Durak',
-            stop_order: rs.stop_order,
-            pickup_time: trimTimeNullable(rs.pickup_time),
-          };
-        }),
-    }));
+    type RawRouteWithStops = Omit<ShuttleRoute, 'stops'> & {
+      shuttle_route_stops?: RawRouteStopRow[] | null;
+    };
+    const shuttleRoutes: ShuttleRoute[] = (
+      (routesRes.data || []) as RawRouteWithStops[]
+    ).map((row) => {
+      const { shuttle_route_stops: embeddedStops, ...r } = row;
+      return {
+        ...r,
+        stops: (embeddedStops || [])
+          .slice()
+          .sort((a, b) => a.stop_order - b.stop_order)
+          .map((rs) => {
+            const stop = stopById.get(rs.master_stop_id);
+            return {
+              id: rs.id,
+              route_id: rs.route_id,
+              stop_slug: stop?.slug || rs.master_stop_id,
+              stop_name: stop?.canonical_name || 'Durak',
+              stop_order: rs.stop_order,
+              pickup_time: trimTimeNullable(rs.pickup_time),
+            };
+          }),
+      };
+    });
 
     const memberships: HrWorkerMembership[] = rawMemberships.map((m) => {
       const org = orgById.get(m.hr_org_id);
@@ -335,9 +344,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         hr_org_id: m.hr_org_id,
         hr_org_name: org?.name,
         worker_id: m.worker_id,
-        worker_name: profile?.full_name || user.full_name,
-        worker_phone: profile?.phone ?? user.phone,
-        worker_email: profile?.email ?? user.email,
+        worker_name: profile?.full_name || user?.full_name || 'Çalışan',
+        worker_phone: profile?.phone ?? user?.phone ?? null,
+        worker_email: profile?.email ?? user?.email ?? null,
         worker_tc_kimlik_no: profile?.tc_kimlik_no ?? null,
         assigned_workspace_id: m.assigned_workspace_id,
         assigned_factory_name: fac?.name || null,
@@ -378,7 +387,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     });
 
     const activeMem = memberships.find((m) => m.is_currently_active) || null;
-    const attendance: AttendanceRecord[] = ((attRes.data || []) as RawAttendanceRow[]).map((a) => {
+    const attendance: AttendanceRecord[] = filteredAttendanceRows.map((a) => {
       const stopObj = a.override_stop_id
         ? stopById.get(a.override_stop_id)
         : activeMem?.primary_stop_slug
@@ -388,8 +397,8 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         id: a.id,
         shift_instance_id: a.shift_instance_id,
         worker_id: a.worker_id,
-        worker_name: profile?.full_name || user.full_name,
-        worker_phone: profile?.phone ?? user.phone,
+        worker_name: profile?.full_name || user?.full_name || 'Çalışan',
+        worker_phone: profile?.phone ?? user?.phone ?? null,
         stop_slug: stopObj?.slug || activeMem?.primary_stop_slug || null,
         stop_name: stopObj?.canonical_name || null,
         assigned_shuttle_route_id:
@@ -471,7 +480,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       announcements,
       documents: (docsRes.data || []) as WorkerDocument[],
     });
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     refreshRemote();
