@@ -33,6 +33,27 @@ import {
 import { compareStopsByDistrict, searchMasterStops } from '@/lib/turkishSearch';
 import type { ShiftShuttleTrip, ShuttleRoute, TripStopItem } from '@/types/database';
 
+function toLocalDateIso(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function shiftIsoDate(iso: string, deltaDays: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setDate(d.getDate() + deltaDays);
+  return toLocalDateIso(d);
+}
+
+function formatShiftOptionPrefix(iso: string, todayIso: string): string {
+  if (iso === todayIso) return 'Bugün';
+  if (iso === shiftIsoDate(todayIso, 1)) return 'Yarın';
+  if (iso === shiftIsoDate(todayIso, -1)) return 'Dün';
+  return iso;
+}
+
 function addMinutesToTime(hhmm: string, addMinutes: number): string {
   const [hStr, mStr] = hhmm.split(':');
   const h = Number(hStr);
@@ -82,8 +103,12 @@ export function HrShuttlesPage() {
     updateAttendanceRecord,
   } = useHr();
 
+  const todayIso = toLocalDateIso(new Date());
+  const tomorrowIso = shiftIsoDate(todayIso, 1);
+
   const [tab, setTab] = useState<'trips' | 'fleet' | 'stops'>('trips');
-  const [selectedShiftId, setSelectedShiftId] = useState<string>(shifts[0]?.id || '');
+  const [selectedShiftId, setSelectedShiftId] = useState<string>('');
+  const [showPastShifts, setShowPastShifts] = useState<boolean>(false);
   const [tripDirection, setTripDirection] = useState<'arrival' | 'departure'>('arrival');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -124,7 +149,24 @@ export function HrShuttlesPage() {
     ),
   ).sort((a, b) => a.localeCompare(b, 'tr'));
 
-  const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
+  const upcomingShifts = shifts
+    .filter((s) => s.shift_date >= todayIso)
+    .sort(
+      (a, b) =>
+        a.shift_date.localeCompare(b.shift_date) ||
+        a.planned_start_time.localeCompare(b.planned_start_time),
+    );
+  const pastShifts = shifts
+    .filter((s) => s.shift_date < todayIso)
+    .sort(
+      (a, b) =>
+        b.shift_date.localeCompare(a.shift_date) ||
+        b.planned_start_time.localeCompare(a.planned_start_time),
+    );
+  const todayFirstShift = upcomingShifts.find((s) => s.shift_date === todayIso) || null;
+  const tomorrowFirstShift = upcomingShifts.find((s) => s.shift_date === tomorrowIso) || null;
+  const defaultShift = upcomingShifts[0] || pastShifts[0];
+  const activeShift = shifts.find((s) => s.id === selectedShiftId) || defaultShift;
   const siblingArrivalShifts = activeShift
     ? shifts.filter(
         (s) =>
@@ -163,14 +205,16 @@ export function HrShuttlesPage() {
     return !rid || !tripRouteIds.has(rid);
   });
 
-  const shiftsWithTrips = shifts.filter(
-    (s) =>
-      s.id !== activeShift?.id &&
-      shiftTrips.some(
-        (t) =>
-          t.shift_instance_id === s.id && (t.trip_direction || 'arrival') === tripDirection,
-      ),
-  );
+  const shiftsWithTrips = [...shifts]
+    .filter(
+      (s) =>
+        s.id !== activeShift?.id &&
+        shiftTrips.some(
+          (t) =>
+            t.shift_instance_id === s.id && (t.trip_direction || 'arrival') === tripDirection,
+        ),
+    )
+    .sort((a, b) => b.shift_date.localeCompare(a.shift_date));
 
   const morningArrivalTrips = activeShift
     ? shiftTrips.filter(
@@ -705,18 +749,89 @@ export function HrShuttlesPage() {
                 <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-gray-700">Planlanan Vardiya:</span>
+
+                    {todayFirstShift ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedShiftId(todayFirstShift.id)}
+                        className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                          activeShift?.shift_date === todayIso
+                            ? 'border-slate-800 bg-slate-800 text-white'
+                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        Bugün
+                      </button>
+                    ) : null}
+
+                    {tomorrowFirstShift ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedShiftId(tomorrowFirstShift.id)}
+                        className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                          activeShift?.shift_date === tomorrowIso
+                            ? 'border-slate-800 bg-slate-800 text-white'
+                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        Yarın
+                      </button>
+                    ) : null}
+
                     <select
                       value={activeShift?.id || ''}
                       onChange={(e) => setSelectedShiftId(e.target.value)}
-                      className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900"
+                      className="min-h-[42px] max-w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900"
                     >
-                      {shifts.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.shift_date} • {s.title}
-                        </option>
-                      ))}
+                      {upcomingShifts.length > 0 && !showPastShifts ? (
+                        upcomingShifts.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {formatShiftOptionPrefix(s.shift_date, todayIso)} • {s.title} (
+                            {s.planned_start_time}–{s.actual_end_time || s.planned_end_time})
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          {upcomingShifts.length > 0 ? (
+                            <optgroup label="Bugün & Yaklaşan">
+                              {upcomingShifts.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {formatShiftOptionPrefix(s.shift_date, todayIso)} • {s.title} (
+                                  {s.planned_start_time}–{s.actual_end_time || s.planned_end_time})
+                                </option>
+                              ))}
+                            </optgroup>
+                          ) : null}
+                          {pastShifts.length > 0 ? (
+                            <optgroup label="Geçmiş Vardiyalar">
+                              {pastShifts.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {formatShiftOptionPrefix(s.shift_date, todayIso)} • {s.title} (
+                                  {s.planned_start_time}–{s.actual_end_time || s.planned_end_time})
+                                </option>
+                              ))}
+                            </optgroup>
+                          ) : null}
+                        </>
+                      )}
                     </select>
+
                     <Badge tone="neutral">{comingRecords.length} Geliyorum</Badge>
+
+                    {pastShifts.length > 0 && upcomingShifts.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (showPastShifts && activeShift && activeShift.shift_date < todayIso) {
+                            setSelectedShiftId(upcomingShifts[0].id);
+                          }
+                          setShowPastShifts((prev) => !prev);
+                        }}
+                        className="min-h-[38px] cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                      >
+                        {showPastShifts ? 'Geçmişi Gizle' : `Geçmiş (${pastShifts.length})`}
+                      </button>
+                    ) : null}
                   </div>
 
                   {canManageConfig ? (
@@ -1234,7 +1349,7 @@ export function HrShuttlesPage() {
                             onClick={() => {
                               exportShuttleExcel(
                                 activeFactory?.name || 'Fabrika',
-                                activeShift?.shift_date || new Date().toISOString().slice(0, 10),
+                                activeShift?.shift_date || todayIso,
                                 exportRoute,
                                 passengersForExport,
                               );

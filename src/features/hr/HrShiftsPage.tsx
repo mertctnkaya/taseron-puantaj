@@ -2,6 +2,10 @@ import { useState, type FormEvent } from 'react';
 import {
   Calendar,
   CalendarOff,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Clock,
   Download,
   Edit3,
@@ -36,6 +40,34 @@ import {
 } from '@/lib/exportUtils';
 import type { IntentStatus, ShiftStatus } from '@/types/database';
 
+function toLocalDateIso(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function shiftIsoDate(iso: string, deltaDays: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setDate(d.getDate() + deltaDays);
+  return toLocalDateIso(d);
+}
+
+function formatTrDayLabel(iso: string, todayIso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const formatted = new Intl.DateTimeFormat('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  }).format(d);
+  if (iso === todayIso) return `Bugün • ${formatted}`;
+  if (iso === shiftIsoDate(todayIso, -1)) return `Dün • ${formatted}`;
+  if (iso === shiftIsoDate(todayIso, 1)) return `Yarın • ${formatted}`;
+  return formatted;
+}
+
 const intentBadgeMap: Record<IntentStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }> = {
   coming: { label: 'Geliyorum Dedi', tone: 'success' },
   not_coming: { label: 'Gelmiyorum', tone: 'neutral' },
@@ -68,7 +100,9 @@ export function HrShiftsPage() {
     bulkMarkComingFromParser,
   } = useHr();
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toLocalDateIso(new Date());
+  const yesterdayIso = shiftIsoDate(todayIso, -1);
+  const tomorrowIso = shiftIsoDate(todayIso, 1);
   const monthStartIso = `${todayIso.slice(0, 7)}-01`;
 
   const [pageTab, setPageTab] = useState<'daily' | 'accounting'>('daily');
@@ -76,14 +110,17 @@ export function HrShiftsPage() {
   const [accStartDate, setAccStartDate] = useState(monthStartIso);
   const [accEndDate, setAccEndDate] = useState(todayIso);
 
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [templatesExpanded, setTemplatesExpanded] = useState<boolean>(false);
   const [selectedShiftId, setSelectedShiftId] = useState<string>('');
+  const [selectedTemplateFillId, setSelectedTemplateFillId] = useState<string>('');
   const [filterIntent, setFilterIntent] = useState<string>('all');
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [repeatMode, setRepeatMode] = useState<'daily' | 'single'>('daily');
   const [title, setTitle] = useState('Gündüz Vardiyası (12 Saat)');
-  const [shiftDate, setShiftDate] = useState(new Date().toISOString().slice(0, 10));
+  const [shiftDate, setShiftDate] = useState(todayIso);
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('22:00');
   const [dailyWage, setDailyWage] = useState('1500');
@@ -108,7 +145,11 @@ export function HrShiftsPage() {
     endTime,
   );
 
-  const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
+  const availableDates = Array.from(new Set(shifts.map((s) => s.shift_date))).sort((a, b) =>
+    b.localeCompare(a),
+  );
+  const dayShifts = shifts.filter((s) => s.shift_date === selectedDate);
+  const activeShift = dayShifts.find((s) => s.id === selectedShiftId) || dayShifts[0] || null;
   const activeShiftHours = activeShift
     ? calculateShiftHours(
         activeShift.actual_start_time || activeShift.planned_start_time,
@@ -176,6 +217,22 @@ export function HrShiftsPage() {
   const rangeLockedCount = rangeShifts.filter((s) => s.status === 'locked').length;
   const rangeUnlockedCount = rangeShifts.length - rangeLockedCount;
 
+  function applyTemplateToForm(tplId: string) {
+    setSelectedTemplateFillId(tplId);
+    const tpl = shiftTemplates.find((t) => t.id === tplId);
+    if (!tpl) return;
+    setTitle(tpl.title);
+    setStartTime(tpl.planned_start_time);
+    setEndTime(tpl.planned_end_time);
+    setDailyWage(tpl.daily_wage_tl ? String(tpl.daily_wage_tl) : '');
+    setOvertimeWage(tpl.overtime_hourly_wage_tl ? String(tpl.overtime_hourly_wage_tl) : '');
+    setUnlimitedQuota(tpl.quota === null);
+    setQuota(tpl.quota ? String(tpl.quota) : '30');
+    setCutoff(tpl.cancel_cutoff_time || '20:30');
+    setNote(tpl.schedule_note || '');
+    setRepeatMode('single');
+  }
+
   async function handleCreateShift(e: FormEvent) {
     e.preventDefault();
     if (busyAction) return;
@@ -211,6 +268,9 @@ export function HrShiftsPage() {
         });
         toast.success('Tek seferlik vardiya açıldı.');
       }
+      setSelectedDate(repeatMode === 'daily' ? todayIso : shiftDate);
+      setSelectedShiftId('');
+      setSelectedTemplateFillId('');
       setCreateOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Vardiya açılamadı.');
@@ -282,7 +342,14 @@ export function HrShiftsPage() {
               <MessageSquareText className="h-5 w-5" />
               <span>WhatsApp Listesi Ayrıştır</span>
             </Button>
-            <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Button
+              type="button"
+              onClick={() => {
+                setShiftDate(selectedDate);
+                setSelectedTemplateFillId('');
+                setCreateOpen(true);
+              }}
+            >
               <Plus className="h-5 w-5" />
               <span>Yeni Vardiya Aç</span>
             </Button>
@@ -319,135 +386,313 @@ export function HrShiftsPage() {
       {pageTab === 'daily' ? (
         <>
 
-      {/* Sabit Günlük Vardiya Şablonları */}
+      {/* Sabit Günlük Vardiya Şablonları (Açılır/Kapanır Kompakt Bar) */}
       {shiftTemplates.length > 0 ? (
-        <Card className="border-dashed border-slate-300 bg-slate-50/70">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Repeat className="h-4 w-4 text-slate-700" />
-                <h2 className="text-sm font-bold text-gray-900">
-                  Sabit Vardiya Şablonları ({shiftTemplates.length})
-                </h2>
-                <Badge tone="neutral">Otomatik Tekrar Kuralı</Badge>
-              </div>
-              <p className="mt-0.5 text-xs text-gray-600">
+        <Card className="border-dashed border-slate-300 bg-slate-50/70 p-3.5 sm:p-4">
+          <button
+            type="button"
+            onClick={() => setTemplatesExpanded((prev) => !prev)}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Repeat className="h-4 w-4 shrink-0 text-slate-700" />
+              <h2 className="text-sm font-bold text-gray-900">
+                Sabit Vardiya Şablonları
+              </h2>
+              <Badge tone="neutral">
+                {shiftTemplates.filter((t) => t.is_active).length} aktif / {shiftTemplates.length}
+              </Badge>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700">
+              <span>{templatesExpanded ? 'Gizle' : 'Yönet'}</span>
+              {templatesExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </span>
+          </button>
+
+          {templatesExpanded ? (
+            <div className="mt-3 space-y-2.5 border-t border-gray-200 pt-3">
+              <p className="text-xs text-gray-600">
                 Her gün otomatik vardiya açan şablonlardır. Şablonu kaldırmak için buradan silin;
                 sadece bugün iş yoksa aşağıdaki günlük vardiyayı kapatın.
               </p>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {shiftTemplates.map((tpl) => {
+                  const hrs = calculateShiftHours(tpl.planned_start_time, tpl.planned_end_time);
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="flex flex-col justify-between gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5 font-bold text-gray-900">
+                          <span>{tpl.title}</span>
+                          <Badge tone={tpl.is_active ? 'success' : 'neutral'}>
+                            {tpl.is_active ? 'Her Gün Aktif' : 'Duraklatıldı'}
+                          </Badge>
+                        </div>
+                        <div className="mt-0.5 text-gray-600">
+                          {tpl.planned_start_time}–{tpl.planned_end_time} ({hrs} sa)
+                          {tpl.daily_wage_tl ? ` • ${tpl.daily_wage_tl} TL` : ''}
+                          {tpl.overtime_hourly_wage_tl ? ` (${tpl.overtime_hourly_wage_tl} TL/sa)` : ''}
+                          {tpl.quota ? ` • Kota: ${tpl.quota}` : ' • Sınırsız'}
+                        </div>
+                      </div>
+                      {canManageConfig ? (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={async () => {
+                              if (busyAction) return;
+                              setBusyAction(`tpl-toggle-${tpl.id}`);
+                              try {
+                                await toggleShiftTemplateActive(tpl.id, !tpl.is_active);
+                                if (!tpl.is_active) {
+                                  setSelectedDate(todayIso);
+                                  setSelectedShiftId('');
+                                }
+                                toast.success(
+                                  tpl.is_active
+                                    ? 'Sabit vardiya duraklatıldı.'
+                                    : 'Sabit vardiya aktifleştirildi ve bugün için kontrol edildi.',
+                                );
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'İşlem başarısız.');
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            title={tpl.is_active ? 'Otomatik açılışı duraklat' : 'Otomatik açılışı başlat'}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-gray-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {tpl.is_active ? (
+                              <>
+                                <PauseCircle className="h-3.5 w-3.5 text-amber-700" />
+                                <span>Duraklat</span>
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-3.5 w-3.5 text-green-700" />
+                                <span>Aktifleştir</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={async () => {
+                              if (busyAction) return;
+                              setBusyAction(`tpl-del-${tpl.id}`);
+                              try {
+                                await deleteShiftTemplate(tpl.id);
+                                toast.success('Sabit vardiya şablonu silindi.');
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Şablon silinemedi.');
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            title="Sabit şablonu tamamen sil"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Şablonu Sil</span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {shiftTemplates.map((tpl) => {
-              const hrs = calculateShiftHours(tpl.planned_start_time, tpl.planned_end_time);
-              return (
-                <div
-                  key={tpl.id}
-                  className="flex flex-col justify-between gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5 font-bold text-gray-900">
-                      <span>{tpl.title}</span>
-                      <Badge tone={tpl.is_active ? 'success' : 'neutral'}>
-                        {tpl.is_active ? 'Her Gün Aktif' : 'Duraklatıldı'}
-                      </Badge>
-                    </div>
-                    <div className="mt-0.5 text-gray-600">
-                      {tpl.planned_start_time}–{tpl.planned_end_time} ({hrs} sa)
-                      {tpl.daily_wage_tl ? ` • ${tpl.daily_wage_tl} TL` : ''}
-                      {tpl.overtime_hourly_wage_tl ? ` (${tpl.overtime_hourly_wage_tl} TL/sa)` : ''}
-                      {tpl.quota ? ` • Kota: ${tpl.quota}` : ' • Sınırsız'}
-                    </div>
-                  </div>
-                  {canManageConfig ? (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={async () => {
-                          if (busyAction) return;
-                          setBusyAction(`tpl-toggle-${tpl.id}`);
-                          try {
-                            await toggleShiftTemplateActive(tpl.id, !tpl.is_active);
-                            toast.success(
-                              tpl.is_active
-                                ? 'Sabit vardiya duraklatıldı.'
-                                : 'Sabit vardiya aktifleştirildi.',
-                            );
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : 'İşlem başarısız.');
-                          } finally {
-                            setBusyAction(null);
-                          }
-                        }}
-                        title={tpl.is_active ? 'Otomatik açılışı duraklat' : 'Otomatik açılışı başlat'}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-gray-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {tpl.is_active ? (
-                          <>
-                            <PauseCircle className="h-3.5 w-3.5 text-amber-700" />
-                            <span>Duraklat</span>
-                          </>
-                        ) : (
-                          <>
-                            <PlayCircle className="h-3.5 w-3.5 text-green-700" />
-                            <span>Aktifleştir</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={async () => {
-                          if (busyAction) return;
-                          setBusyAction(`tpl-del-${tpl.id}`);
-                          try {
-                            await deleteShiftTemplate(tpl.id);
-                            toast.success('Sabit vardiya şablonu silindi.');
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : 'Şablon silinemedi.');
-                          } finally {
-                            setBusyAction(null);
-                          }
-                        }}
-                        title="Sabit şablonu tamamen sil"
-                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Şablonu Sil</span>
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          ) : null}
         </Card>
       ) : null}
 
-      {/* Vardiya Seçici */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 text-sm font-bold text-gray-800">
-          <Calendar className="h-4 w-4 text-slate-700" />
-          <span>Günlük Vardiyalar &amp; Yoklama ({shifts.length})</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {shifts.map((s) => (
+      {/* Gün Bazlı Akıllı Vardiya Seçici */}
+      <Card className="space-y-3 p-3.5 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-2">
             <button
-              key={s.id}
               type="button"
-              onClick={() => setSelectedShiftId(s.id)}
-              className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
-                activeShift?.id === s.id
-                  ? 'border-slate-800 bg-slate-800 text-white'
-                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+              onClick={() => {
+                setSelectedDate(shiftIsoDate(selectedDate, -1));
+                setSelectedShiftId('');
+              }}
+              aria-label="Önceki gün"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
             >
-              {s.shift_date} • {s.title}
+              <ChevronLeft className="h-5 w-5" />
             </button>
-          ))}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Calendar className="h-4 w-4 shrink-0 text-slate-700" />
+                <span className="truncate text-sm font-bold text-gray-900 sm:text-base">
+                  {formatTrDayLabel(selectedDate, todayIso)}
+                </span>
+                <Badge tone={dayShifts.length > 0 ? 'neutral' : 'warning'}>
+                  {dayShifts.length} vardiya
+                </Badge>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDate(shiftIsoDate(selectedDate, 1));
+                setSelectedShiftId('');
+              }}
+              aria-label="Sonraki gün"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { label: 'Dün', iso: yesterdayIso },
+              { label: 'Bugün', iso: todayIso },
+              { label: 'Yarın', iso: tomorrowIso },
+            ].map((item) => (
+              <button
+                key={item.iso}
+                type="button"
+                onClick={() => {
+                  setSelectedDate(item.iso);
+                  setSelectedShiftId('');
+                }}
+                className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                  selectedDate === item.iso
+                    ? 'border-slate-800 bg-slate-800 text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+
+            <input
+              type="date"
+              aria-label="Tarih seç"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) {
+                  setSelectedDate(e.target.value);
+                  setSelectedShiftId('');
+                }
+              }}
+              className="min-h-[40px] rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800"
+            />
+
+            {availableDates.length > 0 ? (
+              <select
+                aria-label="Kayıtlı günlere git"
+                value={availableDates.includes(selectedDate) ? selectedDate : ''}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setSelectedDate(e.target.value);
+                    setSelectedShiftId('');
+                  }
+                }}
+                className="min-h-[40px] rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800"
+              >
+                <option value="">Kayıtlı Günler ({availableDates.length})</option>
+                {availableDates.map((d) => {
+                  const count = shifts.filter((s) => s.shift_date === d).length;
+                  return (
+                    <option key={d} value={d}>
+                      {d} ({count} vardiya)
+                    </option>
+                  );
+                })}
+              </select>
+            ) : null}
+          </div>
         </div>
-      </div>
+
+        {dayShifts.length > 0 ? (
+          <div className="grid grid-cols-1 gap-2 border-t border-gray-200 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+            {dayShifts.map((s) => {
+              const isSelected = activeShift?.id === s.id;
+              const start = s.actual_start_time || s.planned_start_time;
+              const end = s.actual_end_time || s.planned_end_time;
+              const comingCount = attendance.filter(
+                (a) => a.shift_instance_id === s.id && a.intent_status === 'coming',
+              ).length;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedShiftId(s.id)}
+                  className={`flex min-h-[52px] cursor-pointer flex-col justify-center rounded-lg border px-3.5 py-2 text-left transition-colors ${
+                    isSelected
+                      ? 'border-slate-800 bg-slate-800 text-white'
+                      : 'border-gray-200 bg-gray-50 text-gray-800 hover:bg-gray-100'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-bold">{s.title}</span>
+                    {s.status !== 'open' ? (
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : s.status === 'locked'
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {s.status === 'locked' ? 'Kilitli' : 'Kapalı'}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className={`mt-0.5 text-xs ${isSelected ? 'text-slate-200' : 'text-gray-600'}`}
+                  >
+                    {start}–{end} • {comingCount} gelen
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3.5 py-3 text-sm text-gray-600 sm:flex-row sm:items-center">
+            <span>Bu tarih için kayıtlı vardiya bulunmuyor.</span>
+            <div className="flex flex-wrap gap-2">
+              {availableDates.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setSelectedDate(availableDates[0]);
+                    setSelectedShiftId('');
+                  }}
+                >
+                  En Son Vardiya Gününe Git ({availableDates[0]})
+                </Button>
+              ) : null}
+              {canManageConfig ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setRepeatMode('single');
+                    setShiftDate(selectedDate);
+                    setSelectedTemplateFillId('');
+                    setCreateOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Bu Güne Vardiya Aç</span>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </Card>
 
       {activeShift ? (
         <>
@@ -961,7 +1206,14 @@ export function HrShiftsPage() {
         onImportToShift={bulkMarkComingFromParser}
       />
 
-      <Modal open={createOpen} title="Yeni Vardiya Aç" onClose={() => setCreateOpen(false)}>
+      <Modal
+        open={createOpen}
+        title="Yeni Vardiya Aç"
+        onClose={() => {
+          setSelectedTemplateFillId('');
+          setCreateOpen(false);
+        }}
+      >
         <form onSubmit={handleCreateShift} className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -987,6 +1239,36 @@ export function HrShiftsPage() {
               Tek Seferlik (Özel Tarih)
             </button>
           </div>
+
+          {shiftTemplates.length > 0 ? (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-xs font-bold text-gray-700">
+                Kayıtlı Şablondan Hızlı Doldur (Opsiyonel)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {shiftTemplates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyTemplateToForm(tpl.id)}
+                    className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
+                      selectedTemplateFillId === tpl.id
+                        ? 'border-slate-800 bg-slate-800 text-white'
+                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <span>{tpl.title}</span>
+                    <span
+                      className={`ml-1.5 ${selectedTemplateFillId === tpl.id ? 'text-slate-200' : 'text-gray-500'}`}
+                    >
+                      ({tpl.planned_start_time}–{tpl.planned_end_time}
+                      {!tpl.is_active ? ' • Duraklatıldı' : ''})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <Input label="Vardiya Adı" value={title} onChange={(e) => setTitle(e.target.value)} required />
 

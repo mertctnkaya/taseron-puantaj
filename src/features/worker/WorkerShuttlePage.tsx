@@ -5,6 +5,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useWorker } from '@/features/worker/WorkerContext';
 
+function toLocalDateIso(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 const actualLabels = {
   pending: 'Bekliyor',
   present: 'Geldi',
@@ -29,13 +36,22 @@ export function WorkerShuttlePage() {
     ? allStops.find((s) => s.slug === activeMembership.primary_stop_slug) || null
     : null;
 
-  // Yaklaşan "Geliyorum" vardiyası (yoksa son açık vardiya)
-  const sortedShifts = [...shifts].sort((a, b) => a.shift_date.localeCompare(b.shift_date));
-  const comingAtt = myAttendance.find((a) => a.intent_status === 'coming');
+  // Bugün & yaklaşan "Geliyorum" vardiyası (yoksa açık/yaklaşan ilk vardiya; yoksa son geçmiş vardiya)
+  const todayIso = toLocalDateIso(new Date());
+  const sortedAsc = [...shifts].sort(
+    (a, b) =>
+      a.shift_date.localeCompare(b.shift_date) ||
+      a.planned_start_time.localeCompare(b.planned_start_time),
+  );
+  const upcomingShifts = sortedAsc.filter((s) => s.shift_date >= todayIso);
+  const comingShiftIds = new Set(
+    myAttendance.filter((a) => a.intent_status === 'coming').map((a) => a.shift_instance_id),
+  );
   const activeTripShift =
-    (comingAtt ? shifts.find((s) => s.id === comingAtt.shift_instance_id) : undefined) ||
-    sortedShifts.find((s) => s.status === 'open') ||
-    sortedShifts[0];
+    upcomingShifts.find((s) => comingShiftIds.has(s.id)) ||
+    upcomingShifts.find((s) => s.status === 'open') ||
+    upcomingShifts[0] ||
+    [...shifts].sort((a, b) => b.shift_date.localeCompare(a.shift_date))[0];
 
   const shiftComingAtt = activeTripShift
     ? myAttendance.find(
@@ -104,9 +120,14 @@ export function WorkerShuttlePage() {
       ? activeDepartureTrip.stops.find((st) => st.stop_slug === myStop.slug)
       : undefined;
 
-  const workedRecords = myAttendance.filter(
-    (a) => a.actual_status !== 'pending' || a.calculated_wage_tl !== null,
-  );
+  const shiftById = new Map(shifts.map((s) => [s.id, s]));
+  const workedRecords = myAttendance
+    .filter((a) => a.actual_status !== 'pending' || a.calculated_wage_tl !== null)
+    .sort((a, b) => {
+      const sa = shiftById.get(a.shift_instance_id);
+      const sb = shiftById.get(b.shift_instance_id);
+      return (sb?.shift_date || '').localeCompare(sa?.shift_date || '');
+    });
   const totalHours = workedRecords.reduce((sum, r) => sum + (r.worked_hours || 0), 0);
   const totalWage = workedRecords.reduce((sum, r) => sum + (r.calculated_wage_tl || 0), 0);
 
