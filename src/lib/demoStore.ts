@@ -6,6 +6,7 @@ import type {
   Factory,
   FactoryHrLink,
   HrOrganization,
+  HrPaymentBatch,
   HrRouteTemplate,
   HrShiftTemplate,
   HrWorkerMembership,
@@ -42,6 +43,7 @@ export interface DemoDatabase {
   announcements: Announcement[];
   stopRequests: StopRequest[];
   documents: WorkerDocument[];
+  paymentBatches?: HrPaymentBatch[];
 }
 
 const todayStr = new Date().toISOString().slice(0, 10);

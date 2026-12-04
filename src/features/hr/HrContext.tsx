@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { loadDemoDb, saveDemoDb, type DemoDatabase } from '@/lib/demoStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { calculateHourlyRate } from '@/lib/bankUtils';
+import { calculateHourlyRate, computeCancelCutoffIso } from '@/lib/bankUtils';
 import { compareStopsByDistrict } from '@/lib/turkishSearch';
 import {
   createEmptyDb,
@@ -13,17 +13,81 @@ import {
 } from '@/lib/supabaseMappers';
 import { useAuth } from '@/features/auth/AuthContext';
 
-function getLocalTodayIso(): string {
+function getLocalDateIsoOffset(deltaDays: number): string {
   const d = new Date();
+  d.setDate(d.getDate() + deltaDays);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+function buildShiftInsertPayload(
+  tpl: {
+    id: string;
+    workspace_id: string;
+    title: string;
+    planned_start_time: string;
+    planned_end_time: string;
+    daily_wage_tl: number | null;
+    overtime_hourly_wage_tl: number | null;
+    quota: number | null;
+    cancel_cutoff_time?: string | null;
+    schedule_note: string | null;
+  },
+  dateStr: string,
+  createdBy: string | null,
+) {
+  const cutoffTime = tpl.cancel_cutoff_time || '20:30';
+  const cutoffIso = computeCancelCutoffIso(dateStr, tpl.planned_start_time, cutoffTime);
+  return {
+    workspace_id: tpl.workspace_id,
+    template_id: tpl.id,
+    title: tpl.title,
+    shift_date: dateStr,
+    planned_start_time: tpl.planned_start_time,
+    planned_end_time: tpl.planned_end_time,
+    daily_wage_tl: tpl.daily_wage_tl,
+    overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
+    quota: tpl.quota,
+    cancel_cutoff_at: cutoffIso,
+    schedule_note: tpl.schedule_note,
+    status: 'open' as const,
+    created_by: createdBy,
+  };
+}
+
+function buildDemoShiftFromTemplate(
+  tpl: HrShiftTemplate,
+  dateStr: string,
+): ShiftInstance {
+  return {
+    id: `si-${tpl.id}-${dateStr}`,
+    workspace_id: tpl.workspace_id,
+    template_id: tpl.id,
+    title: tpl.title,
+    shift_date: dateStr,
+    planned_start_time: tpl.planned_start_time,
+    planned_end_time: tpl.planned_end_time,
+    actual_start_time: null,
+    actual_end_time: null,
+    daily_wage_tl: tpl.daily_wage_tl,
+    overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
+    schedule_note: tpl.schedule_note,
+    cancel_cutoff_at: computeCancelCutoffIso(
+      dateStr,
+      tpl.planned_start_time,
+      tpl.cancel_cutoff_time || '20:30',
+    ),
+    quota: tpl.quota,
+    status: 'open',
+  };
+}
 import type {
   ActualAttendanceStatus,
   Announcement,
   AttendanceRecord,
+  BoardingStatus,
   CorridorTemplate,
   DocType,
   DocsChecklist,
@@ -31,11 +95,13 @@ import type {
   FactoryHrLink,
   HrMember,
   HrOrganization,
+  HrPaymentBatch,
   HrRole,
   HrRouteTemplate,
   HrShiftTemplate,
   HrWorkerMembership,
   MasterStop,
+  PaymentScheduleConfig,
   ShiftInstance,
   ShiftShuttleTrip,
   ShiftStatus,
@@ -48,6 +114,8 @@ import type {
 interface HrContextValue {
   hrOrg: HrOrganization | null;
   myRole: HrRole;
+  isOrgOwner: boolean;
+  canLockPeriod: boolean;
   canManageSensitive: boolean;
   canManageConfig: boolean;
   workspaces: Array<FactoryHrLink & { factory: Factory | undefined }>;
@@ -68,9 +136,20 @@ interface HrContextValue {
   announcements: Announcement[];
   stopRequests: StopRequest[];
   documents: WorkerDocument[];
+  paymentBatches: HrPaymentBatch[];
   regenerateInviteCode: () => Promise<string>;
   updateRequestedDocTypes: (docTypes: DocType[]) => Promise<void>;
   updatePreferredBank: (bankName: string | null) => Promise<void>;
+  updatePaymentSchedule: (schedule: PaymentScheduleConfig | null) => Promise<void>;
+  markPaymentBatch: (payload: {
+    period_start: string;
+    period_end: string;
+    expected_pay_date: string | null;
+    total_wage_tl: number;
+    worker_count: number;
+    paid: boolean;
+    note?: string;
+  }) => Promise<void>;
   toggleSupportedStop: (stopSlug: string) => Promise<void>;
   createShuttleRoute: (payload: {
     name: string;
@@ -82,6 +161,17 @@ interface HrContextValue {
     corridorSlug?: string;
     stopSlugs?: string[];
   }) => Promise<void>;
+  updateShuttleRoute: (
+    routeId: string,
+    payload: {
+      name: string;
+      plate_number: string;
+      driver_name: string;
+      driver_phone: string;
+      capacity: number;
+      service_districts?: string[];
+    },
+  ) => Promise<void>;
   upsertShiftTrip: (payload: {
     shift_instance_id: string;
     route_id: string;
@@ -182,7 +272,26 @@ interface HrContextValue {
   ) => Promise<void>;
   createAnnouncement: (title: string, body: string, isPinned: boolean) => Promise<void>;
   deleteAnnouncement: (id: string) => Promise<void>;
-  resolveStopRequest: (requestId: string, status: 'approved_workspace' | 'rejected') => Promise<void>;
+  resolveStopRequest: (
+    requestId: string,
+    status: 'approved_workspace' | 'rejected',
+    override?: {
+      canonical_name: string;
+      district: string;
+      address: string;
+      maps_url: string | null;
+    },
+  ) => Promise<void>;
+  upsertMasterStop: (payload: {
+    id?: string;
+    canonical_name: string;
+    district: string;
+    address: string;
+    maps_url: string | null;
+    aliases: string[];
+    is_ambiguous: boolean;
+    enableForWorkspace?: boolean;
+  }) => Promise<void>;
   updateMemberRole: (memberId: string, role: HrRole) => Promise<void>;
   addHrMember: (fullName: string, email: string, phone: string, role: HrRole) => Promise<void>;
   updateWorkspaceChatSettings: (chatEnabled: boolean, autoCloseTime: string | null) => Promise<void>;
@@ -191,6 +300,7 @@ interface HrContextValue {
     shiftId: string,
     entries: Array<{ workerId: string; stopSlug: string | null }>,
   ) => Promise<number>;
+  copyComingWorkersToShift: (sourceShiftId: string, targetShiftId: string) => Promise<number>;
 }
 
 interface RawHrMemberRow {
@@ -214,6 +324,9 @@ interface RawMembershipRow {
   assigned_shuttle_route_id: string | null;
   status: HrWorkerMembership['status'];
   share_sensitive_data?: boolean;
+  share_tc?: boolean;
+  share_iban?: boolean;
+  share_documents?: boolean;
   docs_checklist: DocsChecklist;
   joined_at: string;
   profiles?: {
@@ -263,6 +376,7 @@ interface RawAttendanceRow {
   intent_reason: string | null;
   intent_updated_at: string | null;
   actual_status: ActualAttendanceStatus;
+  boarding_status?: BoardingStatus;
   worked_start_time: string | null;
   worked_end_time: string | null;
   worked_hours: number | null;
@@ -328,7 +442,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       sb
         .from('hr_worker_memberships')
         .select(
-          'id, hr_org_id, worker_id, assigned_workspace_id, is_currently_active, primary_stop_id, secondary_stop_id, custom_stop_text, assigned_shuttle_route_id, status, share_sensitive_data, docs_checklist, joined_at, profiles(full_name, phone, email, tc_kimlik_no, bank_name, iban)',
+          'id, hr_org_id, worker_id, assigned_workspace_id, is_currently_active, primary_stop_id, secondary_stop_id, custom_stop_text, assigned_shuttle_route_id, status, share_sensitive_data, share_tc, share_iban, share_documents, docs_checklist, joined_at, profiles(full_name, phone, email, tc_kimlik_no, bank_name, iban)',
         )
         .eq('hr_org_id', orgId)
         .order('joined_at', { ascending: false }),
@@ -360,6 +474,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       docsRes,
       templatesRes,
       shiftTemplatesRes,
+      paymentBatchesRes,
     ] = await Promise.all([
       workspaceIds.length > 0
         ? sb
@@ -424,6 +539,13 @@ export function HrProvider({ children }: { children: ReactNode }) {
             .in('workspace_id', workspaceIds)
             .order('created_at', { ascending: true })
         : Promise.resolve({ data: [] }),
+      workspaceIds.length > 0
+        ? sb
+            .from('hr_payment_batches')
+            .select('*')
+            .in('workspace_id', workspaceIds)
+            .order('period_start', { ascending: false })
+        : Promise.resolve({ data: [] }),
     ]);
 
     type RawRouteWithStops = Omit<ShuttleRoute, 'stops'> & {
@@ -453,34 +575,37 @@ export function HrProvider({ children }: { children: ReactNode }) {
         st.overtime_hourly_wage_tl !== null ? Number(st.overtime_hourly_wage_tl) : null,
     }));
 
-    // Aktif sabit günlük vardiya şablonları için bugünkü tarih henüz yoksa otomatik oluştur
-    const todayStr = getLocalTodayIso();
-    const missingTodayTemplates = shiftTemplates.filter(
-      (tpl) =>
-        tpl.is_active &&
-        !rawShifts.some((s) => s.shift_date === todayStr && s.template_id === tpl.id),
-    );
-    if (missingTodayTemplates.length > 0 && workspaceIds.length > 0) {
-      const insertPayloads = missingTodayTemplates.map((tpl) => {
-        const cutoffIso = new Date(
-          `${todayStr}T${tpl.cancel_cutoff_time || '20:30'}:00`,
-        ).toISOString();
-        return {
-          workspace_id: tpl.workspace_id,
-          template_id: tpl.id,
-          title: tpl.title,
-          shift_date: todayStr,
-          planned_start_time: tpl.planned_start_time,
-          planned_end_time: tpl.planned_end_time,
-          daily_wage_tl: tpl.daily_wage_tl,
-          overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
-          quota: tpl.quota,
-          cancel_cutoff_at: cutoffIso,
-          schedule_note: tpl.schedule_note,
-          status: 'open',
-          created_by: userId,
-        };
-      });
+    // Aktif sabit günlük vardiya şablonları için bugün ve yarın henüz yoksa (ve o gün için silinmemişse) otomatik oluştur
+    const targetDates = [getLocalDateIsoOffset(0), getLocalDateIsoOffset(1)];
+    let skippedTemplateKeys = new Set<string>();
+    if (workspaceIds.length > 0 && shiftTemplates.some((t) => t.is_active)) {
+      const { data: skipRows, error: skipErr } = await sb
+        .from('hr_shift_template_skips')
+        .select('template_id, skip_date')
+        .in('workspace_id', workspaceIds)
+        .in('skip_date', targetDates);
+      if (!skipErr && skipRows) {
+        skippedTemplateKeys = new Set(
+          (skipRows as Array<{ template_id: string; skip_date: string }>).map(
+            (r) => `${r.template_id}:${r.skip_date}`,
+          ),
+        );
+      }
+    }
+    const insertPayloads: Array<ReturnType<typeof buildShiftInsertPayload>> = [];
+    for (const dateStr of targetDates) {
+      for (const tpl of shiftTemplates) {
+        if (!tpl.is_active) continue;
+        if (skippedTemplateKeys.has(`${tpl.id}:${dateStr}`)) continue;
+        const exists = rawShifts.some(
+          (s) => s.shift_date === dateStr && s.template_id === tpl.id,
+        );
+        if (!exists) {
+          insertPayloads.push(buildShiftInsertPayload(tpl, dateStr, userId));
+        }
+      }
+    }
+    if (insertPayloads.length > 0 && workspaceIds.length > 0) {
       const { data: insertedShifts } = await sb
         .from('shift_instances')
         .insert(insertPayloads)
@@ -561,6 +686,9 @@ export function HrProvider({ children }: { children: ReactNode }) {
       const ws = m.assigned_workspace_id ? linkById.get(m.assigned_workspace_id) : undefined;
       const fac = ws ? factoryById.get(ws.factory_id) : undefined;
       const sharesSensitive = m.share_sensitive_data ?? true;
+      const shareTc = m.share_tc ?? sharesSensitive;
+      const shareIban = m.share_iban ?? sharesSensitive;
+      const shareDocuments = m.share_documents ?? sharesSensitive;
       return {
         id: m.id,
         hr_org_id: m.hr_org_id,
@@ -569,9 +697,9 @@ export function HrProvider({ children }: { children: ReactNode }) {
         worker_name: m.profiles?.full_name || 'Çalışan',
         worker_phone: m.profiles?.phone ?? null,
         worker_email: m.profiles?.email ?? null,
-        worker_tc_kimlik_no: sharesSensitive ? (m.profiles?.tc_kimlik_no ?? null) : null,
-        worker_bank_name: sharesSensitive ? (m.profiles?.bank_name ?? null) : null,
-        worker_iban: sharesSensitive ? (m.profiles?.iban ?? null) : null,
+        worker_tc_kimlik_no: shareTc ? (m.profiles?.tc_kimlik_no ?? null) : null,
+        worker_bank_name: shareIban ? (m.profiles?.bank_name ?? null) : null,
+        worker_iban: shareIban ? (m.profiles?.iban ?? null) : null,
         assigned_workspace_id: m.assigned_workspace_id,
         assigned_factory_name: fac?.name || null,
         is_currently_active: m.is_currently_active,
@@ -582,7 +710,10 @@ export function HrProvider({ children }: { children: ReactNode }) {
         custom_stop_text: m.custom_stop_text,
         assigned_shuttle_route_id: m.assigned_shuttle_route_id,
         status: m.status,
-        share_sensitive_data: sharesSensitive,
+        share_sensitive_data: shareTc || shareIban || shareDocuments,
+        share_tc: shareTc,
+        share_iban: shareIban,
+        share_documents: shareDocuments,
         docs_checklist: m.docs_checklist || { kimlik: false, sgk: false, isg: false, saglik: false },
         joined_at: m.joined_at,
       };
@@ -641,6 +772,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
           intent_reason: a.intent_reason,
           intent_updated_at: a.intent_updated_at,
           actual_status: a.actual_status,
+          boarding_status: a.boarding_status || 'pending',
           worked_start_time: trimTimeNullable(a.worked_start_time),
           worked_end_time: trimTimeNullable(a.worked_end_time),
           worked_hours: a.worked_hours !== null ? Number(a.worked_hours) : null,
@@ -680,6 +812,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
         proposed_name: string;
         district: string | null;
         description: string | null;
+        maps_url?: string | null;
         status: StopRequest['status'];
         created_at: string;
         profiles?: { full_name?: string } | null;
@@ -692,6 +825,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       proposed_name: r.proposed_name,
       district: r.district || 'Belirsiz',
       description: r.description,
+      maps_url: r.maps_url ?? null,
       status: r.status,
       created_at: r.created_at,
     }));
@@ -700,6 +834,15 @@ export function HrProvider({ children }: { children: ReactNode }) {
       (corridorsRes.data || []) as DbCorridorTemplateRow[],
       (corridorStopsRes.data || []) as DbCorridorTemplateStopRow[],
       stopById,
+    );
+
+    const docAllowedWorkerIds = new Set(
+      memberships
+        .filter((m) => (m.share_documents ?? m.share_sensitive_data ?? true) === true)
+        .map((m) => m.worker_id),
+    );
+    const filteredDocuments = ((docsRes.data || []) as WorkerDocument[]).filter((d) =>
+      docAllowedWorkerIds.has(d.worker_id),
     );
 
     setDb({
@@ -719,7 +862,11 @@ export function HrProvider({ children }: { children: ReactNode }) {
       attendance,
       announcements,
       stopRequests,
-      documents: (docsRes.data || []) as WorkerDocument[],
+      documents: filteredDocuments,
+      paymentBatches: ((paymentBatchesRes.data || []) as HrPaymentBatch[]).map((b) => ({
+        ...b,
+        total_wage_tl: Number(b.total_wage_tl || 0),
+      })),
     });
   }, [userId]);
 
@@ -735,6 +882,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
     db.hrOrgs.find((o) => o.id === myMembership?.hr_org_id) || db.hrOrgs[0] || null;
 
   const myRole: HrRole = myMembership?.role || 'org_owner';
+  const isOrgOwner = myRole === 'org_owner';
+  const canLockPeriod = isOrgOwner;
   const canManageSensitive = myRole === 'org_owner' || myRole === 'hr_manager';
   const canManageConfig = myRole === 'org_owner' || myRole === 'hr_manager';
 
@@ -772,39 +921,37 @@ export function HrProvider({ children }: { children: ReactNode }) {
     (t) => t.workspace_id === activeWorkspaceId,
   );
 
-  // Demo modda aktif günlük şablonların bugünkü vardiyasını otomatik oluştur
+  // Demo modda aktif günlük şablonların bugün ve yarınki vardiyasını otomatik oluştur (silinen günleri atla)
   useEffect(() => {
     if (isSupabaseConfigured || !activeWorkspaceId || shiftTemplates.length === 0) return;
-    const todayStr = getLocalTodayIso();
-    const missing = shiftTemplates.filter(
-      (tpl) =>
-        tpl.is_active &&
-        !db.shifts.some((s) => s.shift_date === todayStr && s.template_id === tpl.id),
+    let skipKeys: Set<string>;
+    try {
+      const raw = window.localStorage.getItem('tp_demo_skipped_tpl_dates');
+      skipKeys = new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      skipKeys = new Set();
+    }
+    const targetDates = [getLocalDateIsoOffset(0), getLocalDateIsoOffset(1)];
+    const hasMissing = targetDates.some((dateStr) =>
+      shiftTemplates.some(
+        (tpl) =>
+          tpl.is_active &&
+          !skipKeys.has(`${tpl.id}:${dateStr}`) &&
+          !db.shifts.some((s) => s.shift_date === dateStr && s.template_id === tpl.id),
+      ),
     );
-    if (missing.length === 0) return;
+    if (!hasMissing) return;
     commitDemo((prev) => {
-      const created: ShiftInstance[] = missing
-        .filter(
-          (tpl) =>
-            !prev.shifts.some((s) => s.shift_date === todayStr && s.template_id === tpl.id),
-        )
-        .map((tpl) => ({
-          id: `si-${tpl.id}-${todayStr}`,
-          workspace_id: tpl.workspace_id,
-          template_id: tpl.id,
-          title: tpl.title,
-          shift_date: todayStr,
-          planned_start_time: tpl.planned_start_time,
-          planned_end_time: tpl.planned_end_time,
-          actual_start_time: null,
-          actual_end_time: null,
-          daily_wage_tl: tpl.daily_wage_tl,
-          overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
-          schedule_note: tpl.schedule_note,
-          cancel_cutoff_at: `${todayStr}T${tpl.cancel_cutoff_time || '20:30'}:00`,
-          quota: tpl.quota,
-          status: 'open',
-        }));
+      const created: ShiftInstance[] = [];
+      for (const dateStr of targetDates) {
+        for (const tpl of shiftTemplates) {
+          if (!tpl.is_active) continue;
+          if (skipKeys.has(`${tpl.id}:${dateStr}`)) continue;
+          if (!prev.shifts.some((s) => s.shift_date === dateStr && s.template_id === tpl.id)) {
+            created.push(buildDemoShiftFromTemplate(tpl, dateStr));
+          }
+        }
+      }
       if (created.length === 0) return prev;
       return { ...prev, shifts: [...created, ...prev.shifts] };
     });
@@ -814,17 +961,24 @@ export function HrProvider({ children }: { children: ReactNode }) {
     .filter((m) => m.hr_org_id === hrOrg?.id)
     .map((m) => {
       const shares = m.share_sensitive_data ?? true;
+      const shareTc = canManageSensitive && (m.share_tc ?? shares);
+      const shareIban = canManageSensitive && (m.share_iban ?? shares);
       return {
         ...m,
-        worker_tc_kimlik_no: shares ? m.worker_tc_kimlik_no : null,
-        worker_bank_name: shares ? m.worker_bank_name ?? null : null,
-        worker_iban: shares ? m.worker_iban ?? null : null,
+        worker_tc_kimlik_no: shareTc ? m.worker_tc_kimlik_no : null,
+        worker_bank_name: shareIban ? m.worker_bank_name ?? null : null,
+        worker_iban: shareIban ? m.worker_iban ?? null : null,
       };
     });
   const allowedDocWorkerIds = new Set(
-    memberships
-      .filter((m) => m.status === 'active' && (m.share_sensitive_data ?? true))
-      .map((m) => m.worker_id),
+    canManageSensitive
+      ? memberships
+          .filter(
+            (m) =>
+              m.status === 'active' && (m.share_documents ?? m.share_sensitive_data ?? true),
+          )
+          .map((m) => m.worker_id)
+      : [],
   );
   const visibleDocuments = db.documents.filter((d) => allowedDocWorkerIds.has(d.worker_id));
   const shifts = db.shifts.filter((s) => s.workspace_id === activeWorkspaceId);
@@ -837,12 +991,16 @@ export function HrProvider({ children }: { children: ReactNode }) {
       const mem = memMapForAttendance.get(a.worker_id);
       return {
         ...a,
-        worker_bank_name: mem?.worker_bank_name ?? a.worker_bank_name ?? null,
-        worker_iban: mem?.worker_iban ?? a.worker_iban ?? null,
+        worker_bank_name:
+          mem?.worker_bank_name ?? (canManageSensitive ? a.worker_bank_name ?? null : null),
+        worker_iban: mem?.worker_iban ?? (canManageSensitive ? a.worker_iban ?? null : null),
       };
     });
   const announcements = db.announcements.filter((a) => a.workspace_id === activeWorkspaceId);
   const stopRequests = db.stopRequests.filter((r) => r.workspace_id === activeWorkspaceId);
+  const paymentBatches = (db.paymentBatches || []).filter(
+    (b) => b.workspace_id === activeWorkspaceId,
+  );
 
   async function regenerateInviteCode() {
     if (!hrOrg) return '';
@@ -918,6 +1076,119 @@ export function HrProvider({ children }: { children: ReactNode }) {
         o.id === hrOrg.id ? { ...o, preferred_bank: cleanBank } : o,
       ),
     }));
+  }
+
+  async function updatePaymentSchedule(schedule: PaymentScheduleConfig | null) {
+    if (!hrOrg) return;
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('hr_organizations')
+        .update({ payment_schedule: schedule })
+        .eq('id', hrOrg.id);
+      if (error) throw new Error(error.message);
+      setDb((prev) => ({
+        ...prev,
+        hrOrgs: prev.hrOrgs.map((o) =>
+          o.id === hrOrg.id ? { ...o, payment_schedule: schedule } : o,
+        ),
+      }));
+      return;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      hrOrgs: prev.hrOrgs.map((o) =>
+        o.id === hrOrg.id ? { ...o, payment_schedule: schedule } : o,
+      ),
+    }));
+  }
+
+  async function markPaymentBatch(payload: {
+    period_start: string;
+    period_end: string;
+    expected_pay_date: string | null;
+    total_wage_tl: number;
+    worker_count: number;
+    paid: boolean;
+    note?: string;
+  }) {
+    if (!activeWorkspaceId || !hrOrg) return;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('hr_mark_payment_batch', {
+        p_workspace_id: activeWorkspaceId,
+        p_period_start: payload.period_start,
+        p_period_end: payload.period_end,
+        p_expected_pay_date: payload.expected_pay_date,
+        p_total_wage_tl: payload.total_wage_tl,
+        p_worker_count: payload.worker_count,
+        p_paid: payload.paid,
+        p_note: payload.note?.trim() || null,
+      });
+      if (error) throw new Error(error.message);
+      if (!payload.paid) {
+        setDb((prev) => ({
+          ...prev,
+          paymentBatches: (prev.paymentBatches || []).filter(
+            (b) =>
+              !(
+                b.workspace_id === activeWorkspaceId &&
+                b.period_start === payload.period_start &&
+                b.period_end === payload.period_end
+              ),
+          ),
+        }));
+        return;
+      }
+      const saved = data as HrPaymentBatch;
+      const mappedSaved: HrPaymentBatch = {
+        ...saved,
+        total_wage_tl: Number(saved.total_wage_tl || 0),
+      };
+      setDb((prev) => ({
+        ...prev,
+        paymentBatches: [
+          mappedSaved,
+          ...(prev.paymentBatches || []).filter(
+            (b) =>
+              !(
+                b.workspace_id === activeWorkspaceId &&
+                b.period_start === payload.period_start &&
+                b.period_end === payload.period_end
+              ),
+          ),
+        ],
+      }));
+      return;
+    }
+
+    commitDemo((prev) => {
+      const filtered = (prev.paymentBatches || []).filter(
+        (b) =>
+          !(
+            b.workspace_id === activeWorkspaceId &&
+            b.period_start === payload.period_start &&
+            b.period_end === payload.period_end
+          ),
+      );
+      if (!payload.paid) {
+        return { ...prev, paymentBatches: filtered };
+      }
+      const batch: HrPaymentBatch = {
+        id: `pb-${Date.now()}`,
+        hr_org_id: hrOrg.id,
+        workspace_id: activeWorkspaceId,
+        period_start: payload.period_start,
+        period_end: payload.period_end,
+        expected_pay_date: payload.expected_pay_date,
+        total_wage_tl: payload.total_wage_tl,
+        worker_count: payload.worker_count,
+        status: 'paid',
+        paid_at: new Date().toISOString(),
+        paid_by: user?.id || null,
+        note: payload.note?.trim() || null,
+      };
+      return { ...prev, paymentBatches: [batch, ...filtered] };
+    });
   }
 
   async function toggleSupportedStop(stopSlug: string) {
@@ -1076,6 +1347,74 @@ export function HrProvider({ children }: { children: ReactNode }) {
     };
 
     commitDemo((prev) => ({ ...prev, shuttleRoutes: [newRoute, ...prev.shuttleRoutes] }));
+  }
+
+  async function updateShuttleRoute(
+    routeId: string,
+    payload: {
+      name: string;
+      plate_number: string;
+      driver_name: string;
+      driver_phone: string;
+      capacity: number;
+      service_districts?: string[];
+    },
+  ) {
+    const cleanName = payload.name.trim();
+    const cleanPlate = payload.plate_number.trim().toUpperCase() || null;
+    const cleanDriver = payload.driver_name.trim() || null;
+    const cleanPhone = payload.driver_phone.trim() || null;
+    const cleanDistricts = (payload.service_districts || []).filter(Boolean);
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('shuttle_routes')
+        .update({
+          name: cleanName,
+          plate_number: cleanPlate,
+          driver_name: cleanDriver,
+          driver_phone: cleanPhone,
+          capacity: payload.capacity,
+          service_districts: cleanDistricts,
+        })
+        .eq('id', routeId);
+      if (error) throw new Error(error.message);
+
+      setDb((prev) => ({
+        ...prev,
+        shuttleRoutes: prev.shuttleRoutes.map((r) =>
+          r.id === routeId
+            ? {
+                ...r,
+                name: cleanName,
+                plate_number: cleanPlate,
+                driver_name: cleanDriver,
+                driver_phone: cleanPhone,
+                capacity: payload.capacity,
+                service_districts: cleanDistricts,
+              }
+            : r,
+        ),
+      }));
+      return;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      shuttleRoutes: prev.shuttleRoutes.map((r) =>
+        r.id === routeId
+          ? {
+              ...r,
+              name: cleanName,
+              plate_number: cleanPlate,
+              driver_name: cleanDriver,
+              driver_phone: cleanPhone,
+              capacity: payload.capacity,
+              service_districts: cleanDistricts,
+            }
+          : r,
+      ),
+    }));
   }
 
   async function upsertShiftTrip(payload: {
@@ -1723,7 +2062,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
     const resolvedOvertime =
       payload.overtime_hourly_wage_tl ??
       calculateHourlyRate(payload.daily_wage_tl, payload.planned_start_time, payload.planned_end_time);
-    const todayStr = getLocalTodayIso();
+    const targetDates = [getLocalDateIsoOffset(0), getLocalDateIsoOffset(1)];
 
     if (isSupabaseConfigured && supabase) {
       const { data: tpl, error } = await supabase
@@ -1757,35 +2096,20 @@ export function HrProvider({ children }: { children: ReactNode }) {
             : null,
       };
 
-      const cutoffIso = new Date(
-        `${todayStr}T${payload.cancel_cutoff_time || '20:30'}:00`,
-      ).toISOString();
-      const { data: createdShift, error: shiftErr } = await supabase
+      const insertPayloads = targetDates.map((dateStr) =>
+        buildShiftInsertPayload(mappedTpl, dateStr, user?.id || null),
+      );
+      const { data: createdShifts, error: shiftErr } = await supabase
         .from('shift_instances')
-        .insert({
-          workspace_id: activeWorkspaceId,
-          template_id: mappedTpl.id,
-          title: payload.title.trim(),
-          shift_date: todayStr,
-          planned_start_time: payload.planned_start_time,
-          planned_end_time: payload.planned_end_time,
-          daily_wage_tl: payload.daily_wage_tl,
-          overtime_hourly_wage_tl: resolvedOvertime,
-          quota: payload.quota,
-          cancel_cutoff_at: cutoffIso,
-          schedule_note: payload.schedule_note.trim() || null,
-          status: 'open',
-          created_by: user?.id || null,
-        })
-        .select('*')
-        .single();
+        .insert(insertPayloads)
+        .select('*');
       if (shiftErr) throw new Error(shiftErr.message);
 
-      const mappedShift = mapSingleShift(createdShift as RawShiftRow);
+      const mappedShifts = ((createdShifts || []) as RawShiftRow[]).map(mapSingleShift);
       setDb((prev) => ({
         ...prev,
         shiftTemplates: [...(prev.shiftTemplates || []), mappedTpl],
-        shifts: [mappedShift, ...prev.shifts],
+        shifts: [...mappedShifts, ...prev.shifts],
       }));
       return;
     }
@@ -1805,36 +2129,19 @@ export function HrProvider({ children }: { children: ReactNode }) {
       is_active: true,
       created_at: new Date().toISOString(),
     };
-    const todayShift: ShiftInstance = {
-      id: `si-${tplId}-${todayStr}`,
-      workspace_id: activeWorkspaceId,
-      template_id: tplId,
-      title: newTpl.title,
-      shift_date: todayStr,
-      planned_start_time: newTpl.planned_start_time,
-      planned_end_time: newTpl.planned_end_time,
-      actual_start_time: null,
-      actual_end_time: null,
-      daily_wage_tl: newTpl.daily_wage_tl,
-      overtime_hourly_wage_tl: newTpl.overtime_hourly_wage_tl,
-      schedule_note: newTpl.schedule_note,
-      cancel_cutoff_at: `${todayStr}T${newTpl.cancel_cutoff_time}:00`,
-      quota: newTpl.quota,
-      status: 'open',
-    };
+    const createdDemoShifts = targetDates.map((dateStr) =>
+      buildDemoShiftFromTemplate(newTpl, dateStr),
+    );
     commitDemo((prev) => ({
       ...prev,
       shiftTemplates: [...(prev.shiftTemplates || []), newTpl],
-      shifts: [todayShift, ...prev.shifts],
+      shifts: [...createdDemoShifts, ...prev.shifts],
     }));
   }
 
   async function toggleShiftTemplateActive(templateId: string, isActive: boolean) {
     const tpl = (db.shiftTemplates || []).find((t) => t.id === templateId);
-    const todayStr = getLocalTodayIso();
-    const alreadyExistsToday = db.shifts.some(
-      (s) => s.shift_date === todayStr && s.template_id === templateId,
-    );
+    const targetDates = [getLocalDateIsoOffset(0), getLocalDateIsoOffset(1)];
 
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase
@@ -1843,32 +2150,22 @@ export function HrProvider({ children }: { children: ReactNode }) {
         .eq('id', templateId);
       if (error) throw new Error(error.message);
 
-      let newShift: ShiftInstance | null = null;
-      if (isActive && tpl && !alreadyExistsToday) {
-        const cutoffIso = new Date(
-          `${todayStr}T${tpl.cancel_cutoff_time || '20:30'}:00`,
-        ).toISOString();
-        const { data: createdShift, error: shiftErr } = await supabase
-          .from('shift_instances')
-          .insert({
-            workspace_id: tpl.workspace_id,
-            template_id: tpl.id,
-            title: tpl.title,
-            shift_date: todayStr,
-            planned_start_time: tpl.planned_start_time,
-            planned_end_time: tpl.planned_end_time,
-            daily_wage_tl: tpl.daily_wage_tl,
-            overtime_hourly_wage_tl: tpl.overtime_hourly_wage_tl,
-            quota: tpl.quota,
-            cancel_cutoff_at: cutoffIso,
-            schedule_note: tpl.schedule_note,
-            status: 'open',
-            created_by: user?.id || null,
-          })
-          .select('*')
-          .single();
-        if (!shiftErr && createdShift) {
-          newShift = mapSingleShift(createdShift as RawShiftRow);
+      let newShifts: ShiftInstance[] = [];
+      if (isActive && tpl) {
+        const insertPayloads = targetDates
+          .filter(
+            (dateStr) =>
+              !db.shifts.some((s) => s.shift_date === dateStr && s.template_id === templateId),
+          )
+          .map((dateStr) => buildShiftInsertPayload(tpl, dateStr, user?.id || null));
+        if (insertPayloads.length > 0) {
+          const { data: createdShifts, error: shiftErr } = await supabase
+            .from('shift_instances')
+            .insert(insertPayloads)
+            .select('*');
+          if (!shiftErr && createdShifts) {
+            newShifts = (createdShifts as RawShiftRow[]).map(mapSingleShift);
+          }
         }
       }
 
@@ -1877,43 +2174,29 @@ export function HrProvider({ children }: { children: ReactNode }) {
         shiftTemplates: (prev.shiftTemplates || []).map((t) =>
           t.id === templateId ? { ...t, is_active: isActive } : t,
         ),
-        shifts: newShift ? [newShift, ...prev.shifts] : prev.shifts,
+        shifts: newShifts.length > 0 ? [...newShifts, ...prev.shifts] : prev.shifts,
       }));
       return;
     }
 
     commitDemo((prev) => {
       const targetTpl = (prev.shiftTemplates || []).find((t) => t.id === templateId);
-      const existsInPrev = prev.shifts.some(
-        (s) => s.shift_date === todayStr && s.template_id === templateId,
-      );
-      const createdToday: ShiftInstance | null =
-        isActive && targetTpl && !existsInPrev
-          ? {
-              id: `si-${targetTpl.id}-${todayStr}`,
-              workspace_id: targetTpl.workspace_id,
-              template_id: targetTpl.id,
-              title: targetTpl.title,
-              shift_date: todayStr,
-              planned_start_time: targetTpl.planned_start_time,
-              planned_end_time: targetTpl.planned_end_time,
-              actual_start_time: null,
-              actual_end_time: null,
-              daily_wage_tl: targetTpl.daily_wage_tl,
-              overtime_hourly_wage_tl: targetTpl.overtime_hourly_wage_tl,
-              schedule_note: targetTpl.schedule_note,
-              cancel_cutoff_at: `${todayStr}T${targetTpl.cancel_cutoff_time || '20:30'}:00`,
-              quota: targetTpl.quota,
-              status: 'open',
-            }
-          : null;
+      const createdDemo: ShiftInstance[] =
+        isActive && targetTpl
+          ? targetDates
+              .filter(
+                (dateStr) =>
+                  !prev.shifts.some((s) => s.shift_date === dateStr && s.template_id === templateId),
+              )
+              .map((dateStr) => buildDemoShiftFromTemplate(targetTpl, dateStr))
+          : [];
 
       return {
         ...prev,
         shiftTemplates: (prev.shiftTemplates || []).map((t) =>
           t.id === templateId ? { ...t, is_active: isActive } : t,
         ),
-        shifts: createdToday ? [createdToday, ...prev.shifts] : prev.shifts,
+        shifts: createdDemo.length > 0 ? [...createdDemo, ...prev.shifts] : prev.shifts,
       };
     });
   }
@@ -1965,7 +2248,19 @@ export function HrProvider({ children }: { children: ReactNode }) {
   }
 
   async function deleteShiftInstance(shiftId: string) {
+    const existing = shifts.find((s) => s.id === shiftId);
     if (isSupabaseConfigured && supabase) {
+      if (existing?.template_id) {
+        await supabase.from('hr_shift_template_skips').upsert(
+          {
+            workspace_id: existing.workspace_id,
+            template_id: existing.template_id,
+            skip_date: existing.shift_date,
+            created_by: user?.id || null,
+          },
+          { onConflict: 'template_id,skip_date' },
+        );
+      }
       const { error } = await supabase.from('shift_instances').delete().eq('id', shiftId);
       if (error) throw new Error(error.message);
       setDb((prev) => ({
@@ -1975,6 +2270,19 @@ export function HrProvider({ children }: { children: ReactNode }) {
         attendance: prev.attendance.filter((a) => a.shift_instance_id !== shiftId),
       }));
       return;
+    }
+
+    if (existing?.template_id) {
+      try {
+        const raw = window.localStorage.getItem('tp_demo_skipped_tpl_dates');
+        const list = raw ? (JSON.parse(raw) as string[]) : [];
+        const key = `${existing.template_id}:${existing.shift_date}`;
+        if (!list.includes(key)) {
+          window.localStorage.setItem('tp_demo_skipped_tpl_dates', JSON.stringify([...list, key]));
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
 
     commitDemo((prev) => ({
@@ -2001,10 +2309,12 @@ export function HrProvider({ children }: { children: ReactNode }) {
       payload.overtime_hourly_wage_tl ??
       calculateHourlyRate(payload.daily_wage_tl, payload.planned_start_time, payload.planned_end_time);
 
+    const cutoffIso = computeCancelCutoffIso(
+      payload.shift_date,
+      payload.planned_start_time,
+      payload.cancel_cutoff_time || '20:30',
+    );
     if (isSupabaseConfigured && supabase) {
-      const cutoffIso = new Date(
-        `${payload.shift_date}T${payload.cancel_cutoff_time || '07:00'}:00`,
-      ).toISOString();
       const { data: createdShift, error } = await supabase
         .from('shift_instances')
         .insert({
@@ -2041,7 +2351,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       daily_wage_tl: payload.daily_wage_tl,
       overtime_hourly_wage_tl: resolvedOvertime,
       schedule_note: payload.schedule_note.trim() || null,
-      cancel_cutoff_at: `${payload.shift_date}T${payload.cancel_cutoff_time}:00`,
+      cancel_cutoff_at: cutoffIso,
       quota: payload.quota,
       status: 'open',
     };
@@ -2248,12 +2558,22 @@ export function HrProvider({ children }: { children: ReactNode }) {
   async function resolveStopRequest(
     requestId: string,
     status: 'approved_workspace' | 'rejected',
+    override?: {
+      canonical_name: string;
+      district: string;
+      address: string;
+      maps_url: string | null;
+    },
   ) {
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase
-        .from('stop_requests')
-        .update({ status, resolved_by: user?.id || null })
-        .eq('id', requestId);
+      const { error } = await supabase.rpc('hr_resolve_stop_request', {
+        p_request_id: requestId,
+        p_status: status,
+        p_proposed_name: override?.canonical_name ?? null,
+        p_district: override?.district ?? null,
+        p_address: override?.address ?? null,
+        p_maps_url: override?.maps_url ?? null,
+      });
       if (error) throw new Error(error.message);
       await refreshRemote();
       return;
@@ -2263,17 +2583,21 @@ export function HrProvider({ children }: { children: ReactNode }) {
     commitDemo((prev) => {
       let nextStops = prev.stops;
       let nextSupported = prev.supportedStopSlugsByWorkspace;
+      const finalName = override?.canonical_name?.trim() || req?.proposed_name || '';
+      const finalDistrict = override?.district?.trim() || req?.district || 'Belirsiz';
+      const finalAddress = override?.address?.trim() || req?.description || '';
+      const finalMapsUrl = override ? override.maps_url : req?.maps_url ?? null;
       if (status === 'approved_workspace' && req) {
         const slug = `ozel_${Date.now().toString().slice(-5)}`;
         nextStops = [
           {
             slug,
-            canonical_name: req.proposed_name,
+            canonical_name: finalName,
             city: 'Kocaeli',
-            district: req.district || 'Belirsiz',
-            address: req.description,
-            maps_url: null,
-            aliases: [req.proposed_name.toLowerCase()],
+            district: finalDistrict,
+            address: finalAddress,
+            maps_url: finalMapsUrl,
+            aliases: [finalName.toLowerCase()],
             unique_worker_count: 1,
             stop_type: 'specific_stop',
             confidence: 'verified',
@@ -2294,7 +2618,138 @@ export function HrProvider({ children }: { children: ReactNode }) {
         ...prev,
         stops: nextStops,
         supportedStopSlugsByWorkspace: nextSupported,
-        stopRequests: prev.stopRequests.map((r) => (r.id === requestId ? { ...r, status } : r)),
+        stopRequests: prev.stopRequests.map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status,
+                proposed_name: finalName || r.proposed_name,
+                district: finalDistrict,
+                description: finalAddress,
+                maps_url: finalMapsUrl,
+              }
+            : r,
+        ),
+      };
+    });
+  }
+
+  async function upsertMasterStop(payload: {
+    id?: string;
+    canonical_name: string;
+    district: string;
+    address: string;
+    maps_url: string | null;
+    aliases: string[];
+    is_ambiguous: boolean;
+    enableForWorkspace?: boolean;
+  }) {
+    const cleanName = payload.canonical_name.trim();
+    if (!cleanName) throw new Error('Durak adı boş bırakılamaz.');
+    const cleanDistrict = payload.district.trim() || 'Belirsiz';
+    const cleanAddress = payload.address.trim();
+    const cleanMaps = payload.maps_url?.trim() || null;
+    const cleanAliases = Array.from(
+      new Set(
+        [cleanName.toLowerCase(), ...payload.aliases.map((a) => a.trim().toLowerCase())].filter(
+          Boolean,
+        ),
+      ),
+    );
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('hr_upsert_master_stop', {
+        p_stop_id: payload.id || null,
+        p_canonical_name: cleanName,
+        p_district: cleanDistrict,
+        p_address: cleanAddress || null,
+        p_maps_url: cleanMaps,
+        p_aliases: cleanAliases,
+        p_is_ambiguous: payload.is_ambiguous,
+        p_workspace_id: payload.enableForWorkspace && activeWorkspaceId ? activeWorkspaceId : null,
+      });
+      if (error) throw new Error(error.message);
+      const saved = data as MasterStop | null;
+      if (saved) {
+        setDb((prev) => {
+          const exists = prev.stops.some((s) => s.id === saved.id || s.slug === saved.slug);
+          const nextStops = exists
+            ? prev.stops.map((s) => (s.id === saved.id || s.slug === saved.slug ? saved : s))
+            : [saved, ...prev.stops];
+          nextStops.sort(compareStopsByDistrict);
+          let nextSupported = prev.supportedStopSlugsByWorkspace;
+          if (!payload.id && payload.enableForWorkspace && activeWorkspaceId) {
+            const cur = prev.supportedStopSlugsByWorkspace[activeWorkspaceId] || [];
+            if (!cur.includes(saved.slug)) {
+              nextSupported = {
+                ...prev.supportedStopSlugsByWorkspace,
+                [activeWorkspaceId]: [saved.slug, ...cur],
+              };
+            }
+          }
+          return {
+            ...prev,
+            stops: nextStops,
+            supportedStopSlugsByWorkspace: nextSupported,
+          };
+        });
+      }
+      return;
+    }
+
+    commitDemo((prev) => {
+      if (payload.id) {
+        return {
+          ...prev,
+          stops: prev.stops
+            .map((s) =>
+              s.id === payload.id || s.slug === payload.id
+                ? {
+                    ...s,
+                    canonical_name: cleanName,
+                    district: cleanDistrict,
+                    address: cleanAddress || null,
+                    maps_url: cleanMaps,
+                    aliases: cleanAliases,
+                    is_ambiguous: payload.is_ambiguous,
+                    confidence: (payload.is_ambiguous ? 'uncertain' : 'verified') as MasterStop['confidence'],
+                  }
+                : s,
+            )
+            .sort(compareStopsByDistrict),
+        };
+      }
+      const slug = `ozel_${Date.now().toString().slice(-5)}`;
+      const created: MasterStop = {
+        id: slug,
+        slug,
+        canonical_name: cleanName,
+        city: 'Kocaeli',
+        district: cleanDistrict,
+        address: cleanAddress || null,
+        maps_url: cleanMaps,
+        aliases: cleanAliases,
+        unique_worker_count: 1,
+        stop_type: 'specific_stop',
+        confidence: (payload.is_ambiguous ? 'uncertain' : 'verified') as MasterStop['confidence'],
+        is_ambiguous: payload.is_ambiguous,
+        ambiguity_group: null,
+        default_corridor: null,
+        notes: 'İK tarafından eklendi',
+      };
+      const cur = activeWorkspaceId
+        ? prev.supportedStopSlugsByWorkspace[activeWorkspaceId] || []
+        : [];
+      return {
+        ...prev,
+        stops: [created, ...prev.stops].sort(compareStopsByDistrict),
+        supportedStopSlugsByWorkspace:
+          activeWorkspaceId && payload.enableForWorkspace
+            ? {
+                ...prev.supportedStopSlugsByWorkspace,
+                [activeWorkspaceId]: [slug, ...cur],
+              }
+            : prev.supportedStopSlugsByWorkspace,
       };
     });
   }
@@ -2483,6 +2938,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
           intent_reason: a.intent_reason,
           intent_updated_at: a.intent_updated_at,
           actual_status: a.actual_status,
+          boarding_status: a.boarding_status || 'pending',
           worked_start_time: trimTimeNullable(a.worked_start_time),
           worked_end_time: trimTimeNullable(a.worked_end_time),
           worked_hours: a.worked_hours !== null ? Number(a.worked_hours) : null,
@@ -2550,11 +3006,158 @@ export function HrProvider({ children }: { children: ReactNode }) {
     return uniqueEntries.length;
   }
 
+  async function copyComingWorkersToShift(
+    sourceShiftId: string,
+    targetShiftId: string,
+  ): Promise<number> {
+    if (!sourceShiftId || !targetShiftId || sourceShiftId === targetShiftId) return 0;
+    const sourceRecords = db.attendance.filter(
+      (a) =>
+        a.shift_instance_id === sourceShiftId &&
+        (a.actual_status === 'present' ||
+          a.actual_status === 'late' ||
+          (a.actual_status !== 'absent' && a.intent_status === 'coming')),
+    );
+    if (sourceRecords.length === 0) return 0;
+
+    const stopBySlug = new Map(db.stops.map((s) => [s.slug, s]));
+    const stopById = new Map(db.stops.filter((s) => s.id).map((s) => [s.id!, s]));
+    const memByWorker = new Map(memberships.map((m) => [m.worker_id, m]));
+    const dedup = new Map<string, AttendanceRecord>();
+    for (const r of sourceRecords) {
+      dedup.set(r.worker_id, r);
+    }
+    const uniqueSources = Array.from(dedup.values());
+    const nowIso = new Date().toISOString();
+
+    if (isSupabaseConfigured && supabase) {
+      const rows = uniqueSources.map((src) => {
+        const mem = memByWorker.get(src.worker_id);
+        const stopObj = src.stop_slug
+          ? stopBySlug.get(src.stop_slug)
+          : mem?.primary_stop_slug
+            ? stopBySlug.get(mem.primary_stop_slug)
+            : undefined;
+        return {
+          shift_instance_id: targetShiftId,
+          worker_id: src.worker_id,
+          override_stop_id: stopObj?.id || null,
+          assigned_shuttle_route_id:
+            src.assigned_shuttle_route_id ?? mem?.assigned_shuttle_route_id ?? null,
+          intent_status: 'coming' as const,
+          intent_updated_at: nowIso,
+          updated_by: user?.id || null,
+        };
+      });
+
+      const { data: savedRows, error } = await supabase
+        .from('attendance_records')
+        .upsert(rows, { onConflict: 'shift_instance_id,worker_id' })
+        .select('*');
+      if (error) throw new Error(error.message);
+
+      const mappedRows: AttendanceRecord[] = ((savedRows || []) as RawAttendanceRow[]).map((a) => {
+        const mem = memByWorker.get(a.worker_id);
+        const stopObj = a.override_stop_id
+          ? stopById.get(a.override_stop_id)
+          : mem?.primary_stop_slug
+            ? stopBySlug.get(mem.primary_stop_slug)
+            : undefined;
+        return {
+          id: a.id,
+          shift_instance_id: a.shift_instance_id,
+          worker_id: a.worker_id,
+          worker_name: mem?.worker_name || 'Çalışan',
+          worker_phone: mem?.worker_phone ?? null,
+          worker_bank_name: mem?.worker_bank_name ?? null,
+          worker_iban: mem?.worker_iban ?? null,
+          stop_slug: stopObj?.slug || mem?.primary_stop_slug || null,
+          stop_name: stopObj?.canonical_name || null,
+          assigned_shuttle_route_id:
+            a.assigned_shuttle_route_id ?? mem?.assigned_shuttle_route_id ?? null,
+          departure_shuttle_route_id: a.departure_shuttle_route_id ?? null,
+          intent_status: a.intent_status,
+          intent_reason: a.intent_reason,
+          intent_updated_at: a.intent_updated_at,
+          actual_status: a.actual_status,
+          boarding_status: a.boarding_status || 'pending',
+          worked_start_time: trimTimeNullable(a.worked_start_time),
+          worked_end_time: trimTimeNullable(a.worked_end_time),
+          worked_hours: a.worked_hours !== null ? Number(a.worked_hours) : null,
+          overtime_hours: a.overtime_hours !== null ? Number(a.overtime_hours) : 0,
+          calculated_wage_tl:
+            a.calculated_wage_tl !== null ? Number(a.calculated_wage_tl) : null,
+          hr_note: a.hr_note,
+        };
+      });
+
+      const byId = new Map(mappedRows.map((r) => [r.id, r]));
+      setDb((prev) => {
+        const updatedExisting = prev.attendance.map((a) => byId.get(a.id) || a);
+        const existingSet = new Set(updatedExisting.map((a) => a.id));
+        const newlyInserted = mappedRows.filter((r) => !existingSet.has(r.id));
+        return { ...prev, attendance: [...updatedExisting, ...newlyInserted] };
+      });
+      return mappedRows.length;
+    }
+
+    commitDemo((prev) => {
+      const nextAttendance = [...prev.attendance];
+      for (const src of uniqueSources) {
+        const mem = memByWorker.get(src.worker_id);
+        const stopObj = src.stop_slug ? stopBySlug.get(src.stop_slug) : undefined;
+        const idx = nextAttendance.findIndex(
+          (a) => a.shift_instance_id === targetShiftId && a.worker_id === src.worker_id,
+        );
+        if (idx >= 0) {
+          nextAttendance[idx] = {
+            ...nextAttendance[idx],
+            intent_status: 'coming',
+            intent_updated_at: nowIso,
+            stop_slug: stopObj?.slug || nextAttendance[idx].stop_slug,
+            stop_name: stopObj?.canonical_name || nextAttendance[idx].stop_name,
+            assigned_shuttle_route_id:
+              src.assigned_shuttle_route_id ?? nextAttendance[idx].assigned_shuttle_route_id,
+          };
+        } else {
+          nextAttendance.push({
+            id: `att-${Date.now()}-${src.worker_id}`,
+            shift_instance_id: targetShiftId,
+            worker_id: src.worker_id,
+            worker_name: mem?.worker_name || src.worker_name,
+            worker_phone: mem?.worker_phone ?? src.worker_phone ?? null,
+            worker_bank_name: mem?.worker_bank_name ?? src.worker_bank_name ?? null,
+            worker_iban: mem?.worker_iban ?? src.worker_iban ?? null,
+            stop_slug: stopObj?.slug || src.stop_slug || mem?.primary_stop_slug || null,
+            stop_name: stopObj?.canonical_name || src.stop_name || null,
+            assigned_shuttle_route_id:
+              src.assigned_shuttle_route_id ?? mem?.assigned_shuttle_route_id ?? null,
+            departure_shuttle_route_id: null,
+            intent_status: 'coming',
+            intent_reason: null,
+            intent_updated_at: nowIso,
+            actual_status: 'pending',
+            worked_start_time: null,
+            worked_end_time: null,
+            worked_hours: null,
+            overtime_hours: 0,
+            calculated_wage_tl: null,
+            hr_note: null,
+          });
+        }
+      }
+      return { ...prev, attendance: nextAttendance };
+    });
+    return uniqueSources.length;
+  }
+
   return (
     <HrContext.Provider
       value={{
         hrOrg,
         myRole,
+        isOrgOwner,
+        canLockPeriod,
         canManageSensitive,
         canManageConfig,
         workspaces,
@@ -2575,11 +3178,15 @@ export function HrProvider({ children }: { children: ReactNode }) {
         announcements,
         stopRequests,
         documents: visibleDocuments,
+        paymentBatches,
         regenerateInviteCode,
         updateRequestedDocTypes,
         updatePreferredBank,
+        updatePaymentSchedule,
+        markPaymentBatch,
         toggleSupportedStop,
         createShuttleRoute,
+        updateShuttleRoute,
         upsertShiftTrip,
         updateShiftTrip,
         deleteShiftTrip,
@@ -2600,11 +3207,13 @@ export function HrProvider({ children }: { children: ReactNode }) {
         createAnnouncement,
         deleteAnnouncement,
         resolveStopRequest,
+        upsertMasterStop,
         updateMemberRole,
         addHrMember,
         updateWorkspaceChatSettings,
         lockShiftsInRange,
         bulkMarkComingFromParser,
+        copyComingWorkersToShift,
       }}
     >
       {children}

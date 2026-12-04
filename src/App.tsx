@@ -22,6 +22,9 @@ const WorkersOverviewPage = lazy(() =>
 const MasterStopsPage = lazy(() =>
   import('@/features/founder/MasterStopsPage').then((m) => ({ default: m.MasterStopsPage })),
 );
+const DevLabPage = lazy(() =>
+  import('@/features/founder/DevLabPage').then((m) => ({ default: m.DevLabPage })),
+);
 
 const HrLayout = lazy(() => import('@/features/hr/HrLayout').then((m) => ({ default: m.HrLayout })));
 const HrDashboardPage = lazy(() =>
@@ -51,6 +54,13 @@ const WorkerSettingsPage = lazy(() =>
   import('@/features/worker/WorkerSettingsPage').then((m) => ({ default: m.WorkerSettingsPage })),
 );
 
+const DriverLayout = lazy(() =>
+  import('@/features/driver/DriverLayout').then((m) => ({ default: m.DriverLayout })),
+);
+const DriverHomePage = lazy(() =>
+  import('@/features/driver/DriverHomePage').then((m) => ({ default: m.DriverHomePage })),
+);
+
 function PageFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f3f4f6] text-base font-semibold text-gray-600">
@@ -67,6 +77,7 @@ function RoleHomeRedirect() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.system_role === 'super_admin') return <Navigate to="/founder-console" replace />;
   if (user.system_role === 'hr') return <Navigate to="/hr" replace />;
+  if (user.system_role === 'driver') return <Navigate to="/driver" replace />;
   return <Navigate to="/worker" replace />;
 }
 
@@ -85,6 +96,7 @@ export function App() {
           <Route path="hr-orgs/:orgId" element={<HrOrganizationDetailPage />} />
           <Route path="workers" element={<WorkersOverviewPage />} />
           <Route path="stops" element={<MasterStopsPage />} />
+          <Route path="dev-lab" element={<DevLabPage />} />
         </Route>
 
         <Route path="/hr" element={<HrLayout />}>
@@ -101,6 +113,10 @@ export function App() {
           <Route path="shuttle" element={<WorkerShuttlePage />} />
           <Route path="chat" element={<WorkerChatPage />} />
           <Route path="settings" element={<WorkerSettingsPage />} />
+        </Route>
+
+        <Route path="/driver" element={<DriverLayout />}>
+          <Route index element={<DriverHomePage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

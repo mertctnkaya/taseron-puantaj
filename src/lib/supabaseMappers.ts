@@ -22,6 +22,7 @@ export function createEmptyDb(): DemoDatabase {
     announcements: [],
     stopRequests: [],
     documents: [],
+    paymentBatches: [],
   };
 }
 

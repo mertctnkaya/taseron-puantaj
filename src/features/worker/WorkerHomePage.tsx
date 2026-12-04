@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,6 +6,7 @@ import {
   CalendarOff,
   CheckCircle2,
   Clock,
+  ExternalLink,
   KeyRound,
   MapPin,
   Megaphone,
@@ -17,15 +18,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
 import { useWorker } from '@/features/worker/WorkerContext';
-
-function toLocalDateIso(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+import { getEffectiveCancelCutoffMs, getShiftTimePhase, toLocalDateIso } from '@/lib/bankUtils';
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
   const d = new Date(`${iso}T12:00:00`);
@@ -66,6 +62,8 @@ export function WorkerHomePage() {
     activeFactory,
     allStops,
     shifts,
+    shuttleRoutes,
+    assignedRoute,
     publishedTrips,
     myAttendance,
     myAbsences,
@@ -75,7 +73,13 @@ export function WorkerHomePage() {
     reportAbsence,
   } = useWorker();
 
-  const todayIso = toLocalDateIso(new Date());
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const todayIso = toLocalDateIso(new Date(nowMs));
   const [shiftViewTab, setShiftViewTab] = useState<'upcoming' | 'past'>('upcoming');
   const [inviteCode, setInviteCode] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -107,6 +111,20 @@ export function WorkerHomePage() {
 
   async function handleComing(shiftId: string) {
     if (busyAction) return;
+    const targetShift = shifts.find((s) => s.id === shiftId);
+    if (targetShift) {
+      const conflictShift = shifts.find((other) => {
+        if (other.id === shiftId || other.shift_date !== targetShift.shift_date) return false;
+        const otherRec = myAttendance.find((a) => a.shift_instance_id === other.id);
+        return otherRec?.intent_status === 'coming' || otherRec?.intent_status === 'waitlist';
+      });
+      if (conflictShift) {
+        toast.info(
+          `Aynı gün yalnızca 1 vardiyaya katılım bildirebilirsiniz (seçili: ${conflictShift.title}).`,
+        );
+        return;
+      }
+    }
     setBusyAction(`coming-${shiftId}`);
     try {
       const result = await submitIntent(shiftId, 'coming');
@@ -218,14 +236,14 @@ export function WorkerHomePage() {
   const myStop = allStops.find((s) => s.slug === activeMembership.primary_stop_slug);
 
   const upcomingShifts = shifts
-    .filter((s) => s.shift_date >= todayIso)
+    .filter((s) => getShiftTimePhase(s, nowMs) !== 'ended')
     .sort(
       (a, b) =>
         a.shift_date.localeCompare(b.shift_date) ||
         a.planned_start_time.localeCompare(b.planned_start_time),
     );
   const pastShifts = shifts
-    .filter((s) => s.shift_date < todayIso)
+    .filter((s) => getShiftTimePhase(s, nowMs) === 'ended')
     .sort(
       (a, b) =>
         b.shift_date.localeCompare(a.shift_date) ||
@@ -241,6 +259,67 @@ export function WorkerHomePage() {
       groupedDays.push({ date: sh.shift_date, items: [sh] });
     }
   }
+
+  // Hero Servis Özeti: Devam eden veya yaklaşan ilk "Geliyorum" vardiyasının yayınlanmış seferi
+  const heroComingAtt = myAttendance.find((a) => {
+    if (a.intent_status !== 'coming') return false;
+    return upcomingShifts.some((s) => s.id === a.shift_instance_id);
+  });
+  const heroShift = heroComingAtt
+    ? upcomingShifts.find((s) => s.id === heroComingAtt.shift_instance_id) || null
+    : null;
+  const heroPhase = heroShift ? getShiftTimePhase(heroShift, nowMs) : null;
+  const heroArrivalPoolIds = new Set(
+    heroShift
+      ? shifts
+          .filter(
+            (s) =>
+              s.shift_date === heroShift.shift_date &&
+              s.planned_start_time === heroShift.planned_start_time,
+          )
+          .map((s) => s.id)
+      : [],
+  );
+  const heroArrivalTrips = publishedTrips.filter(
+    (t) =>
+      heroArrivalPoolIds.has(t.shift_instance_id) &&
+      (t.trip_direction || 'arrival') === 'arrival',
+  );
+  const heroDepartureTrips = heroShift
+    ? publishedTrips.filter(
+        (t) =>
+          t.shift_instance_id === heroShift.id &&
+          (t.trip_direction || 'arrival') === 'departure',
+      )
+    : [];
+  const preferredArrId =
+    heroComingAtt?.assigned_shuttle_route_id || activeMembership.assigned_shuttle_route_id || null;
+  const preferredDepId = heroComingAtt?.departure_shuttle_route_id || null;
+
+  const heroArrivalTrip =
+    (preferredArrId ? heroArrivalTrips.find((t) => t.route_id === preferredArrId) : undefined) ||
+    (myStop ? heroArrivalTrips.find((t) => t.stops.some((st) => st.stop_slug === myStop.slug)) : undefined) ||
+    null;
+  const heroDepartureTrip =
+    (preferredDepId ? heroDepartureTrips.find((t) => t.route_id === preferredDepId) : undefined) ||
+    (myStop ? heroDepartureTrips.find((t) => t.stops.some((st) => st.stop_slug === myStop.slug)) : undefined) ||
+    null;
+
+  const useDepartureHero = Boolean(heroPhase === 'in_progress' && heroDepartureTrip);
+  const activeHeroTrip = useDepartureHero ? heroDepartureTrip : heroArrivalTrip;
+  const activeHeroRoute = activeHeroTrip
+    ? shuttleRoutes.find((r) => r.id === activeHeroTrip.route_id) || assignedRoute
+    : null;
+  const activeHeroStopMeta =
+    activeHeroTrip && myStop
+      ? activeHeroTrip.stops.find((st) => st.stop_slug === myStop.slug)
+      : undefined;
+  const activeHeroTime = useDepartureHero
+    ? activeHeroStopMeta?.pickup_time ||
+      activeHeroTrip?.departure_time ||
+      heroShift?.actual_end_time ||
+      heroShift?.planned_end_time
+    : activeHeroStopMeta?.pickup_time || activeHeroTrip?.departure_time;
 
   return (
     <div className="space-y-5">
@@ -271,6 +350,64 @@ export function WorkerHomePage() {
           </Link>
         </div>
       </Card>
+
+      {/* Kompakt Hero Servis Kartı */}
+      {heroShift && activeHeroTrip && activeHeroRoute ? (
+        <Card className="border-green-300 bg-green-50 p-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="success">
+                  {useDepartureHero ? 'Akşam Dönüş Servisim' : 'Sıradaki Servisim'}
+                </Badge>
+                <span className="text-xs font-semibold text-green-900">
+                  {heroShift.shift_date} • {heroShift.title}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-1">
+                <span className="text-3xl font-extrabold tracking-tight text-green-800">
+                  {activeHeroTime || '—'}
+                </span>
+                <span className="font-mono text-xl font-extrabold text-gray-900">
+                  {activeHeroRoute.plate_number || 'Plakasız'}
+                </span>
+                <span className="text-sm font-bold text-gray-800">{activeHeroRoute.name}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-gray-700">
+                {myStop ? <span>Durak: {myStop.canonical_name}</span> : null}
+                {activeHeroRoute.driver_name ? (
+                  <span>Şoför: {activeHeroRoute.driver_name}</span>
+                ) : null}
+                {activeHeroRoute.show_driver_phone_to_workers && activeHeroRoute.driver_phone ? (
+                  <PhoneLink phone={activeHeroRoute.driver_phone} />
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {myStop?.maps_url ? (
+                <a
+                  href={myStop.maps_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-green-300 bg-white px-3.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
+                >
+                  <MapPin className="h-4 w-4 text-green-700" />
+                  <span>Harita</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : null}
+              <Link
+                to="/worker/shuttle"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900"
+              >
+                <Bus className="h-4 w-4" />
+                <span>Servisim</span>
+              </Link>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Duyurular */}
       {announcements.length > 0 ? (
@@ -348,9 +485,18 @@ export function WorkerHomePage() {
 
               {group.items.map((shift) => {
                 const rec = myAttendance.find((a) => a.shift_instance_id === shift.id);
+                const otherSelectedShiftSameDay = group.items.find((other) => {
+                  if (other.id === shift.id) return false;
+                  const otherRec = myAttendance.find((a) => a.shift_instance_id === other.id);
+                  return (
+                    otherRec?.intent_status === 'coming' || otherRec?.intent_status === 'waitlist'
+                  );
+                });
                 const start = shift.actual_start_time || shift.planned_start_time;
                 const end = shift.actual_end_time || shift.planned_end_time;
-                const cutoffPassed = Date.now() > new Date(shift.cancel_cutoff_at).getTime();
+                const phase = getShiftTimePhase(shift, nowMs);
+                const effectiveCutoffMs = getEffectiveCancelCutoffMs(shift);
+                const cutoffPassed = nowMs > effectiveCutoffMs;
                 const siblingIds = new Set(
                   shifts
                     .filter(
@@ -364,6 +510,11 @@ export function WorkerHomePage() {
                   (t) =>
                     siblingIds.has(t.shift_instance_id) &&
                     (t.trip_direction || 'arrival') === 'arrival',
+                );
+                const hasPublishedDeparture = publishedTrips.some(
+                  (t) =>
+                    t.shift_instance_id === shift.id &&
+                    (t.trip_direction || 'arrival') === 'departure',
                 );
 
                 return (
@@ -389,6 +540,8 @@ export function WorkerHomePage() {
                         <Badge tone="danger">İş Yok / Kapalı</Badge>
                       ) : shift.status === 'locked' ? (
                         <Badge tone="warning">Dönem Kilitli</Badge>
+                      ) : phase === 'in_progress' ? (
+                        <Badge tone="success">Şu An Devam Ediyor</Badge>
                       ) : rec ? (
                         <Badge
                           tone={
@@ -409,6 +562,8 @@ export function WorkerHomePage() {
                                 ? 'Geç İptal'
                                 : 'Gelmiyorum'}
                         </Badge>
+                      ) : otherSelectedShiftSameDay ? (
+                        <Badge tone="neutral">Diğer Vardiya Seçili</Badge>
                       ) : (
                         <Badge tone="warning">Yanıt Bekleniyor</Badge>
                       )}
@@ -432,6 +587,37 @@ export function WorkerHomePage() {
                             </Badge>
                           ) : null}
                         </div>
+                      </div>
+                    ) : phase === 'in_progress' && shift.status !== 'closed' ? (
+                      <div className="mt-3 space-y-2.5">
+                        {shift.schedule_note ? (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+                            {shift.schedule_note}
+                          </div>
+                        ) : null}
+                        {rec?.intent_status === 'coming' ? (
+                          <div className="flex flex-col justify-between gap-2 rounded-lg border border-green-300 bg-green-50 px-3.5 py-3 text-sm font-bold text-green-900 sm:flex-row sm:items-center">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-green-700" />
+                              <span>
+                                Şu an vardiyadasınız ({start} – {end})
+                              </span>
+                            </div>
+                            {hasPublishedDeparture ? (
+                              <Link
+                                to="/worker/shuttle"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-green-800 underline"
+                              >
+                                <Bus className="h-4 w-4" />
+                                <span>Akşam Dönüş Servisim</span>
+                              </Link>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-medium text-gray-700">
+                            Vardiya başladı — Bu vardiya için katılım bildirimi kapandı.
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -495,7 +681,7 @@ export function WorkerHomePage() {
                                 <div className="text-xs font-medium text-green-800">
                                   {cutoffPassed
                                     ? 'Son iptal saati geçti.'
-                                    : `Son iptal saatine (${new Date(shift.cancel_cutoff_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}) kadar kararınızı değiştirebilirsiniz.`}
+                                    : `Son iptal saatine (${new Date(effectiveCutoffMs).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}) kadar kararınızı değiştirebilirsiniz.`}
                                 </div>
                               </div>
                             </div>
@@ -522,6 +708,15 @@ export function WorkerHomePage() {
                                 </span>
                               </Button>
                             ) : null}
+                          </div>
+                        ) : otherSelectedShiftSameDay ? (
+                          <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                            <span>
+                              Bu gün için <strong>“{otherSelectedShiftSameDay.title}”</strong>{' '}
+                              vardiyasına katılım bildirdiniz. Aynı gün yalnızca 1 vardiyaya
+                              katılabilirsiniz; değiştirmek için önce diğer vardiyadan vazgeçin.
+                            </span>
                           </div>
                         ) : rec?.intent_status === 'not_coming' ||
                           rec?.intent_status === 'late_cancelled' ? (

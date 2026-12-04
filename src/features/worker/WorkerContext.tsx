@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { loadDemoDb, saveDemoDb, type DemoDatabase } from '@/lib/demoStore';
-import { isValidTrIban, normalizeTrIban } from '@/lib/bankUtils';
+import { getEffectiveCancelCutoffMs, isValidTrIban, normalizeTrIban } from '@/lib/bankUtils';
 import {
   deleteWorkerDocument,
   isValidTcKimlikNo,
@@ -18,6 +18,7 @@ import type {
   Factory,
   FactoryHrLink,
   HrOrganization,
+  HrPaymentBatch,
   HrWorkerMembership,
   MasterStop,
   Profile,
@@ -48,6 +49,7 @@ interface WorkerContextValue {
   myAbsences: WorkerAbsence[];
   announcements: Announcement[];
   myDocuments: WorkerDocument[];
+  paymentBatches: HrPaymentBatch[];
   myTcKimlikNo: string;
   myBankName: string;
   myIban: string;
@@ -70,13 +72,22 @@ interface WorkerContextValue {
     note: string,
   ) => Promise<void>;
   updateMyStops: (primarySlug: string, secondarySlug: string | null) => Promise<void>;
-  requestCustomStop: (name: string, district: string, description: string) => Promise<void>;
+  requestCustomStop: (
+    name: string,
+    district: string,
+    description: string,
+    mapsUrl?: string,
+  ) => Promise<void>;
   updateTcKimlik: (tc: string) => Promise<void>;
   updateBankInfo: (bankName: string, iban: string) => Promise<void>;
   uploadMyDocument: (docType: DocType, file: File) => Promise<void>;
   deleteMyDocument: (docId: string) => Promise<void>;
   updateDefaultShareSensitive: (share: boolean) => Promise<void>;
   updateHrShareSensitive: (membershipId: string, share: boolean) => Promise<void>;
+  updateHrSharePrefs: (
+    membershipId: string,
+    patch: Partial<{ share_tc: boolean; share_iban: boolean; share_documents: boolean }>,
+  ) => Promise<void>;
 }
 
 interface RawMembershipRow {
@@ -91,6 +102,9 @@ interface RawMembershipRow {
   assigned_shuttle_route_id: string | null;
   status: HrWorkerMembership['status'];
   share_sensitive_data?: boolean;
+  share_tc?: boolean;
+  share_iban?: boolean;
+  share_documents?: boolean;
   docs_checklist: DocsChecklist;
   joined_at: string;
 }
@@ -233,6 +247,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       shiftsRes,
       annRes,
       tripsRes,
+      paymentBatchesRes,
     ] = await Promise.all([
       orgIds.length > 0
         ? sb.from('hr_organizations').select('*').in('id', orgIds)
@@ -274,6 +289,13 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
             .select('*')
             .eq('workspace_id', activeWsId)
             .eq('status', 'published')
+        : Promise.resolve({ data: [] }),
+      activeWsId
+        ? sb
+            .from('hr_payment_batches')
+            .select('*')
+            .eq('workspace_id', activeWsId)
+            .order('period_start', { ascending: false })
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -359,6 +381,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         assigned_shuttle_route_id: m.assigned_shuttle_route_id,
         status: m.status,
         share_sensitive_data: m.share_sensitive_data ?? true,
+        share_tc: m.share_tc ?? (m.share_sensitive_data ?? true),
+        share_iban: m.share_iban ?? (m.share_sensitive_data ?? true),
+        share_documents: m.share_documents ?? (m.share_sensitive_data ?? true),
         docs_checklist: m.docs_checklist || { kimlik: false, sgk: false, isg: false, saglik: false },
         joined_at: m.joined_at,
       };
@@ -479,6 +504,10 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       absences: (absRes.data || []) as WorkerAbsence[],
       announcements,
       documents: (docsRes.data || []) as WorkerDocument[],
+      paymentBatches: ((paymentBatchesRes.data || []) as HrPaymentBatch[]).map((b) => ({
+        ...b,
+        total_wage_tl: Number(b.total_wage_tl || 0),
+      })),
     });
   }, [userId]);
 
@@ -542,6 +571,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     ? db.announcements.filter((a) => a.workspace_id === workspaceId)
     : [];
   const myDocuments = db.documents.filter((d) => d.worker_id === workerId);
+  const paymentBatches = workspaceId
+    ? (db.paymentBatches || []).filter((b) => b.workspace_id === workspaceId)
+    : [];
 
   const currentUserRecord = db.users.find((u) => u.id === workerId);
   const myTcKimlikNo = isSupabaseConfigured
@@ -754,7 +786,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       }
     } else if (
       existing?.intent_status === 'coming' &&
-      Date.now() > new Date(targetShift.cancel_cutoff_at).getTime()
+      Date.now() > getEffectiveCancelCutoffMs(targetShift)
     ) {
       finalIntent = 'late_cancelled';
     }
@@ -882,8 +914,14 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     }));
   }
 
-  async function requestCustomStop(name: string, district: string, description: string) {
+  async function requestCustomStop(
+    name: string,
+    district: string,
+    description: string,
+    mapsUrl?: string,
+  ) {
     if (!workspaceId) throw new Error('Aktif fabrika bulunamadı.');
+    const cleanMapsUrl = mapsUrl?.trim() || null;
 
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase.from('stop_requests').insert({
@@ -892,6 +930,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         proposed_name: name.trim(),
         district,
         description: description.trim() || null,
+        maps_url: cleanMapsUrl,
         status: 'pending_hr',
       });
       if (error) throw new Error(error.message);
@@ -910,6 +949,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
           proposed_name: name.trim(),
           district,
           description: description.trim() || null,
+          maps_url: cleanMapsUrl,
           status: 'pending_hr',
           created_at: new Date().toISOString(),
         },
@@ -1047,23 +1087,67 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     }));
   }
 
-  async function updateHrShareSensitive(membershipId: string, share: boolean) {
+  async function updateHrSharePrefs(
+    membershipId: string,
+    patch: Partial<{ share_tc: boolean; share_iban: boolean; share_documents: boolean }>,
+  ) {
+    const existing = db.memberships.find((m) => m.id === membershipId);
+    const fallback = existing?.share_sensitive_data ?? true;
+    const nextTc = patch.share_tc ?? existing?.share_tc ?? fallback;
+    const nextIban = patch.share_iban ?? existing?.share_iban ?? fallback;
+    const nextDocs = patch.share_documents ?? existing?.share_documents ?? fallback;
+    const nextAny = nextTc || nextIban || nextDocs;
+
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase
         .from('hr_worker_memberships')
-        .update({ share_sensitive_data: share })
+        .update({
+          share_tc: nextTc,
+          share_iban: nextIban,
+          share_documents: nextDocs,
+          share_sensitive_data: nextAny,
+        })
         .eq('id', membershipId);
       if (error) throw new Error(error.message);
-      await refreshRemote();
+      setDb((prev) => ({
+        ...prev,
+        memberships: prev.memberships.map((m) =>
+          m.id === membershipId
+            ? {
+                ...m,
+                share_tc: nextTc,
+                share_iban: nextIban,
+                share_documents: nextDocs,
+                share_sensitive_data: nextAny,
+              }
+            : m,
+        ),
+      }));
       return;
     }
 
     commitDemo((prev) => ({
       ...prev,
       memberships: prev.memberships.map((m) =>
-        m.id === membershipId ? { ...m, share_sensitive_data: share } : m,
+        m.id === membershipId
+          ? {
+              ...m,
+              share_tc: nextTc,
+              share_iban: nextIban,
+              share_documents: nextDocs,
+              share_sensitive_data: nextAny,
+            }
+          : m,
       ),
     }));
+  }
+
+  async function updateHrShareSensitive(membershipId: string, share: boolean) {
+    await updateHrSharePrefs(membershipId, {
+      share_tc: share,
+      share_iban: share,
+      share_documents: share,
+    });
   }
 
   return (
@@ -1084,6 +1168,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         myAbsences,
         announcements,
         myDocuments,
+        paymentBatches,
         myTcKimlikNo,
         myBankName,
         myIban,
@@ -1104,6 +1189,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         deleteMyDocument,
         updateDefaultShareSensitive,
         updateHrShareSensitive,
+        updateHrSharePrefs,
       }}
     >
       {children}

@@ -18,7 +18,7 @@ interface AuthContextValue {
     phone: string;
     email: string;
     password: string;
-    role: 'hr' | 'worker';
+    role: 'hr' | 'worker' | 'driver';
     hrCompanyName?: string;
   }) => Promise<void>;
   signInAsDemoRole: (role: SystemRole) => void;
@@ -182,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     phone: string;
     email: string;
     password: string;
-    role: 'hr' | 'worker';
+    role: 'hr' | 'worker' | 'driver';
     hrCompanyName?: string;
   }) {
     const normalizedPhone = normalizeTrPhone(params.phone);

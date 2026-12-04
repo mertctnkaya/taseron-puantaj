@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Copy, Eye, FileText, Search, ShieldAlert } from 'lucide-react';
+import { Ban, Copy, Download, ExternalLink, FileText, Search, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -7,7 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
 import { useHr, type DocsChecklist } from '@/features/hr/HrContext';
-import { formatTrIbanDisplay } from '@/lib/bankUtils';
+import { formatTrIbanDisplay, getWorker30DayReliabilityMap } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS, getSignedDocumentUrl } from '@/lib/documentUtils';
 import { trNormalize } from '@/lib/turkishSearch';
 import type { HrWorkerMembership, WorkerDocument } from '@/types/database';
@@ -26,6 +26,8 @@ export function HrWorkersPage() {
     workspaces,
     stops,
     shuttleRoutes,
+    shifts,
+    attendance,
     documents,
     canManageSensitive,
     canManageConfig,
@@ -33,28 +35,70 @@ export function HrWorkersPage() {
   } = useHr();
 
   const [query, setQuery] = useState('');
+  const [riskOnly, setRiskOnly] = useState(false);
   const [inspectMember, setInspectMember] = useState<HrWorkerMembership | null>(null);
-  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string; mime: string } | null>(
-    null,
-  );
+  const [docBusyId, setDocBusyId] = useState<string | null>(null);
+
+  const reliabilityMap = getWorker30DayReliabilityMap(shifts, attendance);
+  const riskyWorkerCount = memberships.filter(
+    (m) => (reliabilityMap.get(m.worker_id)?.warningLevel ?? 'none') !== 'none',
+  ).length;
 
   const normQ = trNormalize(query);
   const filtered = memberships.filter((m) => {
+    if (riskOnly && (reliabilityMap.get(m.worker_id)?.warningLevel ?? 'none') === 'none') {
+      return false;
+    }
     if (!normQ) return true;
     const stopName = stops.find((s) => s.slug === m.primary_stop_slug)?.canonical_name || '';
     return trNormalize(`${m.worker_name} ${m.worker_phone || ''} ${stopName}`).includes(normQ);
   });
 
-  async function handleOpenDoc(doc: WorkerDocument) {
+  async function handleOpenDocNewTab(doc: WorkerDocument) {
+    if (docBusyId) return;
+    setDocBusyId(`open-${doc.id}`);
     try {
       const url = await getSignedDocumentUrl(doc);
-      setPreviewDoc({
-        title: `${DOC_TYPE_LABELS[doc.doc_type]} — ${doc.file_name}`,
-        url,
-        mime: doc.mime_type,
-      });
+      window.open(url, '_blank', 'noopener,noreferrer');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Belge açılamadı.');
+    } finally {
+      setDocBusyId(null);
+    }
+  }
+
+  async function handleDownloadDoc(doc: WorkerDocument) {
+    if (docBusyId) return;
+    setDocBusyId(`dl-${doc.id}`);
+    try {
+      const url = await getSignedDocumentUrl(doc);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = doc.file_name || 'belge';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = doc.file_name || 'belge';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      toast.success('Belge indiriliyor.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Belge indirilemedi.');
+    } finally {
+      setDocBusyId(null);
     }
   }
 
@@ -86,21 +130,34 @@ export function HrWorkersPage() {
       </div>
 
       <Card>
-        <div className="relative mb-4">
-          <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-gray-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Çalışan adı, telefon veya durak ara..."
-            className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
-          />
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-gray-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Çalışan adı, telefon veya durak ara..."
+              className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
+            />
+          </div>
+          {riskyWorkerCount > 0 ? (
+            <Button
+              type="button"
+              variant={riskOnly ? 'danger' : 'secondary'}
+              onClick={() => setRiskOnly((v) => !v)}
+            >
+              <ShieldAlert className="h-4 w-4" />
+              <span>Riskli Çalışanlar ({riskyWorkerCount})</span>
+            </Button>
+          ) : null}
         </div>
 
         <div className="space-y-3">
           {filtered.map((m) => {
             const missingDocs = CHECKLIST_KEYS.some((k) => !m.docs_checklist[k.key]);
             const reliability = m.reliability_score ?? 100;
+            const reliability30d = reliabilityMap.get(m.worker_id);
 
             return (
               <div
@@ -117,6 +174,11 @@ export function HrWorkersPage() {
                         Devam: %{reliability}
                       </Badge>
                     )}
+                    {reliability30d?.warningLabel ? (
+                      <Badge tone={reliability30d.warningLevel === 'danger' ? 'danger' : 'warning'}>
+                        {reliability30d.warningLabel}
+                      </Badge>
+                    ) : null}
                     {missingDocs ? (
                       <Badge tone="warning">
                         <ShieldAlert className="h-3.5 w-3.5" />
@@ -274,7 +336,6 @@ export function HrWorkersPage() {
         title={inspectMember ? `${inspectMember.worker_name} — Kimlik & Belgeler` : ''}
         onClose={() => {
           setInspectMember(null);
-          setPreviewDoc(null);
         }}
       >
         {inspectMember ? (
@@ -355,46 +416,43 @@ export function HrWorkersPage() {
                   {memberDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between rounded-lg border border-gray-200 p-3"
+                      className="flex flex-col justify-between gap-2 rounded-lg border border-gray-200 p-3 sm:flex-row sm:items-center"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-sm font-bold text-gray-900">
                           {DOC_TYPE_LABELS[doc.doc_type]}
                         </div>
-                        <div className="text-xs text-gray-500">{doc.file_name}</div>
+                        <div className="truncate text-xs text-gray-500">{doc.file_name}</div>
                       </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => handleOpenDoc(doc)}
-                      >
-                        <Eye className="h-4 w-4" />
-                        <span>Oku</span>
-                      </Button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={docBusyId !== null}
+                          onClick={() => handleOpenDocNewTab(doc)}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          <span>
+                            {docBusyId === `open-${doc.id}` ? 'Açılıyor...' : 'Yeni Sekmede Aç'}
+                          </span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={docBusyId !== null}
+                          onClick={() => handleDownloadDoc(doc)}
+                        >
+                          <Download className="h-4 w-4" />
+                          <span>
+                            {docBusyId === `dl-${doc.id}` ? 'İndiriliyor...' : 'İndir'}
+                          </span>
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-            {previewDoc ? (
-              <div className="rounded-lg border border-slate-300 bg-gray-50 p-3">
-                <div className="mb-2 text-xs font-bold text-gray-700">{previewDoc.title}</div>
-                {previewDoc.mime.includes('pdf') ? (
-                  <iframe
-                    src={previewDoc.url}
-                    title={previewDoc.title}
-                    className="h-80 w-full rounded border border-gray-200 bg-white"
-                  />
-                ) : (
-                  <img
-                    src={previewDoc.url}
-                    alt={previewDoc.title}
-                    className="max-h-80 w-full rounded object-contain"
-                  />
-                )}
-              </div>
-            ) : null}
           </div>
         ) : null}
       </Modal>

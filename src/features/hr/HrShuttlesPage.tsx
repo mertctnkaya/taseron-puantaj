@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   Download,
+  Edit3,
   MapPin,
   Plus,
   Search,
@@ -25,13 +26,14 @@ import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
+import { getShiftTimePhase } from '@/lib/bankUtils';
 import {
   buildShuttlePassengers,
   exportShuttleExcel,
   formatShuttleWhatsAppText,
 } from '@/lib/exportUtils';
 import { compareStopsByDistrict, searchMasterStops } from '@/lib/turkishSearch';
-import type { ShiftShuttleTrip, ShuttleRoute, TripStopItem } from '@/types/database';
+import type { MasterStop, ShiftShuttleTrip, ShuttleRoute, TripStopItem } from '@/types/database';
 
 function toLocalDateIso(date: Date): string {
   const year = date.getFullYear();
@@ -92,7 +94,9 @@ export function HrShuttlesPage() {
     attendance,
     canManageConfig,
     createShuttleRoute,
+    updateShuttleRoute,
     toggleSupportedStop,
+    upsertMasterStop,
     upsertShiftTrip,
     updateShiftTrip,
     deleteShiftTrip,
@@ -113,8 +117,9 @@ export function HrShuttlesPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  // Yeni araç ekleme modalı
+  // Yeni / düzenle araç modalı
   const [vehicleOpen, setVehicleOpen] = useState(false);
+  const [editingRouteId, setEditingRouteId] = useState<string | null>(null);
   const [routeName, setRouteName] = useState('');
   const [plate, setPlate] = useState('');
   const [driverName, setDriverName] = useState('');
@@ -137,9 +142,18 @@ export function HrShuttlesPage() {
   const [copyOpen, setCopyOpen] = useState(false);
   const [copySourceShiftId, setCopySourceShiftId] = useState('');
 
-  // Desteklenen durak arama
+  // Desteklenen durak arama ve düzenleme
   const [stopQuery, setStopQuery] = useState('');
   const [districtFilter, setDistrictFilter] = useState('Tümü');
+  const [onlyAmbiguousStops, setOnlyAmbiguousStops] = useState(false);
+  const [stopModalOpen, setStopModalOpen] = useState(false);
+  const [editingMasterStop, setEditingMasterStop] = useState<MasterStop | null>(null);
+  const [stopNameInput, setStopNameInput] = useState('');
+  const [stopDistrictInput, setStopDistrictInput] = useState('Gebze');
+  const [stopAddressInput, setStopAddressInput] = useState('');
+  const [stopMapsInput, setStopMapsInput] = useState('');
+  const [stopAliasesInput, setStopAliasesInput] = useState('');
+  const [stopAmbiguousInput, setStopAmbiguousInput] = useState(false);
 
   const availableDistricts = Array.from(
     new Set(
@@ -149,15 +163,18 @@ export function HrShuttlesPage() {
     ),
   ).sort((a, b) => a.localeCompare(b, 'tr'));
 
+  const isShiftPlanable = (s: (typeof shifts)[number]) =>
+    s.status !== 'closed' && s.status !== 'locked' && getShiftTimePhase(s) !== 'ended';
+
   const upcomingShifts = shifts
-    .filter((s) => s.shift_date >= todayIso)
+    .filter(isShiftPlanable)
     .sort(
       (a, b) =>
         a.shift_date.localeCompare(b.shift_date) ||
         a.planned_start_time.localeCompare(b.planned_start_time),
     );
   const pastShifts = shifts
-    .filter((s) => s.shift_date < todayIso)
+    .filter((s) => !isShiftPlanable(s))
     .sort(
       (a, b) =>
         b.shift_date.localeCompare(a.shift_date) ||
@@ -165,8 +182,13 @@ export function HrShuttlesPage() {
     );
   const todayFirstShift = upcomingShifts.find((s) => s.shift_date === todayIso) || null;
   const tomorrowFirstShift = upcomingShifts.find((s) => s.shift_date === tomorrowIso) || null;
+  const hasOnlyEndedTodayShifts =
+    !todayFirstShift && shifts.some((s) => s.shift_date === todayIso);
   const defaultShift = upcomingShifts[0] || pastShifts[0];
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || defaultShift;
+  const activeShiftEndedOrClosed = activeShift ? !isShiftPlanable(activeShift) : false;
+  const canEditActiveTrips =
+    canManageConfig && Boolean(activeShift) && !activeShiftEndedOrClosed;
   const siblingArrivalShifts = activeShift
     ? shifts.filter(
         (s) =>
@@ -237,21 +259,56 @@ export function HrShuttlesPage() {
     );
   }
 
-  async function handleCreateVehicle(e: FormEvent) {
+  function openCreateVehicleModal() {
+    setEditingRouteId(null);
+    setRouteName('');
+    setPlate('');
+    setDriverName('');
+    setDriverPhone('');
+    setCapacity('19');
+    setServiceDistricts([]);
+    setVehicleOpen(true);
+  }
+
+  function openEditVehicleModal(route: ShuttleRoute) {
+    setEditingRouteId(route.id);
+    setRouteName(route.name);
+    setPlate(route.plate_number || '');
+    setDriverName(route.driver_name || '');
+    setDriverPhone(route.driver_phone || '');
+    setCapacity(String(route.capacity || 19));
+    setServiceDistricts(route.service_districts || []);
+    setVehicleOpen(true);
+  }
+
+  async function handleSaveVehicle(e: FormEvent) {
     e.preventDefault();
     if (busyAction) return;
     setBusyAction('create-vehicle');
     try {
-      await createShuttleRoute({
-        name: routeName,
-        plate_number: plate,
-        driver_name: driverName,
-        driver_phone: driverPhone,
-        capacity: Number(capacity) || 19,
-        service_districts: serviceDistricts,
-      });
-      toast.success('Araç havuzunuza yeni servis eklendi.');
+      if (editingRouteId) {
+        await updateShuttleRoute(editingRouteId, {
+          name: routeName,
+          plate_number: plate,
+          driver_name: driverName,
+          driver_phone: driverPhone,
+          capacity: Number(capacity) || 19,
+          service_districts: serviceDistricts,
+        });
+        toast.success('Araç ve şoför bilgileri güncellendi.');
+      } else {
+        await createShuttleRoute({
+          name: routeName,
+          plate_number: plate,
+          driver_name: driverName,
+          driver_phone: driverPhone,
+          capacity: Number(capacity) || 19,
+          service_districts: serviceDistricts,
+        });
+        toast.success('Araç havuzunuza yeni servis eklendi.');
+      }
       setVehicleOpen(false);
+      setEditingRouteId(null);
       setRouteName('');
       setPlate('');
       setDriverName('');
@@ -259,7 +316,7 @@ export function HrShuttlesPage() {
       setCapacity('19');
       setServiceDistricts([]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Servis aracı eklenemedi.');
+      toast.error(err instanceof Error ? err.message : 'Servis aracı kaydedilemedi.');
     } finally {
       setBusyAction(null);
     }
@@ -565,12 +622,12 @@ export function HrShuttlesPage() {
           </p>
         </div>
         {tab === 'fleet' && canManageConfig ? (
-          <Button type="button" onClick={() => setVehicleOpen(true)}>
+          <Button type="button" onClick={openCreateVehicleModal}>
             <Plus className="h-5 w-5" />
             <span>Yeni Araç Ekle</span>
           </Button>
         ) : null}
-        {tab === 'trips' && canManageConfig && activeShift ? (
+        {tab === 'trips' && canEditActiveTrips ? (
           <Button
             type="button"
             onClick={() => {
@@ -635,67 +692,69 @@ export function HrShuttlesPage() {
             />
           ) : (
             <>
-              {/* 3 Adımlı Hızlı Rehber */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {[
-                  {
-                    step: 1,
-                    title: '1. Araçları Ekle',
-                    desc: step1Done
-                      ? `${activeShiftTrips.length} araç eklendi`
-                      : 'Bu sefere çıkacak araçları seçin',
-                    done: step1Done,
-                    active: !step1Done,
-                  },
-                  {
-                    step: 2,
-                    title: '2. Yolcuları Dağıt & Saatler',
-                    desc: step2Done
-                      ? 'Tüm yolcular araçlara yerleştirildi'
-                      : `${unassignedComing.length} yolcu araç bekliyor`,
-                    done: step2Done,
-                    active: step1Done && !step2Done,
-                  },
-                  {
-                    step: 3,
-                    title: '3. Rotayı Yayınla',
-                    desc: step3Done
-                      ? 'Çalışanlar Servisim ekranında görebilir'
-                      : 'Kontrol edip "Rotayı Yayınla"ya basın',
-                    done: step3Done,
-                    active: step2Done && !step3Done,
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs ${
-                      item.done
-                        ? 'border-green-200 bg-green-50 text-green-900'
-                        : item.active
-                          ? 'border-slate-800 bg-slate-900 text-white'
-                          : 'border-gray-200 bg-white text-gray-500'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              {/* 3 Adımlı Hızlı Rehber (yalnızca planlanabilir aktif vardiyalarda) */}
+              {!activeShiftEndedOrClosed ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {[
+                    {
+                      step: 1,
+                      title: '1. Araçları Ekle',
+                      desc: step1Done
+                        ? `${activeShiftTrips.length} araç eklendi`
+                        : 'Bu sefere çıkacak araçları seçin',
+                      done: step1Done,
+                      active: !step1Done,
+                    },
+                    {
+                      step: 2,
+                      title: '2. Yolcuları Dağıt & Saatler',
+                      desc: step2Done
+                        ? 'Tüm yolcular araçlara yerleştirildi'
+                        : `${unassignedComing.length} yolcu araç bekliyor`,
+                      done: step2Done,
+                      active: step1Done && !step2Done,
+                    },
+                    {
+                      step: 3,
+                      title: '3. Rotayı Yayınla',
+                      desc: step3Done
+                        ? 'Çalışanlar Servisim ekranında görebilir'
+                        : 'Kontrol edip "Rotayı Yayınla"ya basın',
+                      done: step3Done,
+                      active: step2Done && !step3Done,
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs ${
                         item.done
-                          ? 'bg-green-700 text-white'
+                          ? 'border-green-200 bg-green-50 text-green-900'
                           : item.active
-                            ? 'bg-white text-slate-900'
-                            : 'bg-gray-100 text-gray-600'
+                            ? 'border-slate-800 bg-slate-900 text-white'
+                            : 'border-gray-200 bg-white text-gray-500'
                       }`}
                     >
-                      {item.done ? '✓' : item.step}
-                    </span>
-                    <div>
-                      <div className="font-bold">{item.title}</div>
-                      <div className={item.active ? 'text-slate-300' : 'opacity-80'}>
-                        {item.desc}
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          item.done
+                            ? 'bg-green-700 text-white'
+                            : item.active
+                              ? 'bg-white text-slate-900'
+                              : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {item.done ? '✓' : item.step}
+                      </span>
+                      <div>
+                        <div className="font-bold">{item.title}</div>
+                        <div className={item.active ? 'text-slate-300' : 'opacity-80'}>
+                          {item.desc}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : null}
 
               <Card>
                 <div className="mb-3 border-b border-gray-100 pb-3">
@@ -778,6 +837,10 @@ export function HrShuttlesPage() {
                       </button>
                     ) : null}
 
+                    {hasOnlyEndedTodayShifts ? (
+                      <Badge tone="neutral">Bugünkü vardiyalar bitti</Badge>
+                    ) : null}
+
                     <select
                       value={activeShift?.id || ''}
                       onChange={(e) => setSelectedShiftId(e.target.value)}
@@ -822,7 +885,7 @@ export function HrShuttlesPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (showPastShifts && activeShift && activeShift.shift_date < todayIso) {
+                          if (showPastShifts && activeShift && !isShiftPlanable(activeShift)) {
                             setSelectedShiftId(upcomingShifts[0].id);
                           }
                           setShowPastShifts((prev) => !prev);
@@ -834,43 +897,62 @@ export function HrShuttlesPage() {
                     ) : null}
                   </div>
 
-                  {canManageConfig ? (
-                    <div className="flex flex-wrap gap-2">
-                      {shiftsWithTrips.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => {
-                            setCopySourceShiftId(shiftsWithTrips[0]?.id || '');
-                            setCopyOpen(true);
-                          }}
-                        >
-                          <Copy className="h-4 w-4" />
-                          <span>Önceki Vardiyadan Kopyala</span>
-                        </Button>
-                      ) : null}
-                      {activeShiftTrips.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant={unassignedComing.length > 0 ? 'primary' : 'secondary'}
-                          disabled={busyAction !== null}
-                          onClick={handleAutoDistribute}
-                        >
-                          <Sparkles className="h-4 w-4" />
-                          <span>
-                            {busyAction === 'auto-distribute'
-                              ? 'Dağıtılıyor...'
-                              : 'Yolcuları Araçlara Dağıt'}
-                          </span>
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    {canEditActiveTrips && shiftsWithTrips.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setCopySourceShiftId(shiftsWithTrips[0]?.id || '');
+                          setCopyOpen(true);
+                        }}
+                      >
+                        <Copy className="h-4 w-4" />
+                        <span>Önceki Vardiyadan Kopyala</span>
+                      </Button>
+                    ) : null}
+                    {canEditActiveTrips && activeShiftTrips.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant={unassignedComing.length > 0 ? 'primary' : 'secondary'}
+                        disabled={busyAction !== null}
+                        onClick={handleAutoDistribute}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span>
+                          {busyAction === 'auto-distribute'
+                            ? 'Dağıtılıyor...'
+                            : 'Yolcuları Araçlara Dağıt'}
+                        </span>
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
+
+                {activeShiftEndedOrClosed ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                    <span>
+                      Bu vardiyanın süresi dolduğu veya kapalı olduğu için sefer planı salt
+                      okunurdur; yeni araç veya sefer eklenemez.
+                    </span>
+                    {upcomingShifts.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setSelectedShiftId(upcomingShifts[0].id);
+                          setShowPastShifts(false);
+                        }}
+                      >
+                        Yaklaşan Vardiyaya Geç
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               </Card>
 
               {/* Atanmamış Geliyorum Yolcuları */}
-              {unassignedComing.length > 0 ? (
+              {!activeShiftEndedOrClosed && unassignedComing.length > 0 ? (
                 <Card>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -933,6 +1015,12 @@ export function HrShuttlesPage() {
 
               {/* Sefer Kartları veya Etkileşimli Hızlı Başlat Kartı */}
               {activeShiftTrips.length === 0 ? (
+                activeShiftEndedOrClosed ? (
+                  <EmptyState
+                    title="Bu vardiya için kayıtlı sefer yok"
+                    description="Süresi dolan veya kapalı vardiyalara yeni sefer eklenemez."
+                  />
+                ) : (
                 <Card className="border-dashed border-slate-300 bg-slate-50/60">
                   <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
@@ -987,7 +1075,7 @@ export function HrShuttlesPage() {
                       </p>
                       {canManageConfig ? (
                         <div className="mt-3 flex justify-center">
-                          <Button type="button" onClick={() => setVehicleOpen(true)}>
+                          <Button type="button" onClick={openCreateVehicleModal}>
                             <Plus className="h-4 w-4" />
                             <span>İlk Servis Aracını Ekle</span>
                           </Button>
@@ -1037,6 +1125,7 @@ export function HrShuttlesPage() {
                     </div>
                   )}
                 </Card>
+                )
               ) : (
                 <div className="space-y-4">
                   {activeShiftTrips.map((trip) => {
@@ -1423,6 +1512,16 @@ export function HrShuttlesPage() {
                         </strong>
                       </p>
                     </div>
+                    {canManageConfig ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => openEditVehicleModal(route)}
+                      >
+                        <Edit3 className="h-4 w-4" />
+                        <span>Düzenle</span>
+                      </Button>
+                    ) : null}
                   </div>
                 </Card>
               ))
@@ -1508,52 +1607,109 @@ export function HrShuttlesPage() {
                 </option>
               ))}
             </select>
+            {stops.some((s) => s.is_ambiguous) ? (
+              <Button
+                type="button"
+                variant={onlyAmbiguousStops ? 'danger' : 'secondary'}
+                onClick={() => setOnlyAmbiguousStops((v) => !v)}
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>
+                  Belirsizler ({stops.filter((s) => s.is_ambiguous).length})
+                </span>
+              </Button>
+            ) : null}
+            {canManageConfig ? (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setEditingMasterStop(null);
+                  setStopNameInput('');
+                  setStopDistrictInput('Gebze');
+                  setStopAddressInput('');
+                  setStopMapsInput('');
+                  setStopAliasesInput('');
+                  setStopAmbiguousInput(false);
+                  setStopModalOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                <span>Yeni Durak Ekle</span>
+              </Button>
+            ) : null}
           </div>
 
           <p className="mb-3 text-xs text-gray-500">
             Buradan kapattığınız duraklar genel havuzdan silinmez; sadece çalışanlarınızın seçim
-            listesinden gizlenir.
+            listesinden gizlenir. "Düzenle" ile belirsiz veya hatalı durak adını/adresini genel
+            havuzda netleştirebilirsiniz.
           </p>
 
           <div className="max-h-[460px] divide-y divide-gray-100 overflow-y-auto pr-2">
-            {filteredStops.map((stop) => {
+            {(onlyAmbiguousStops
+              ? filteredStops.filter((s) => s.is_ambiguous)
+              : filteredStops
+            ).map((stop) => {
               const enabled = supportedSet.has(stop.slug);
               return (
-                <div key={stop.slug} className="flex items-center justify-between gap-3 py-3">
-                  <div>
+                <div key={stop.slug} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <MapPin className="h-4 w-4 text-gray-400" />
+                      <MapPin className="h-4 w-4 shrink-0 text-gray-400" />
                       <span className="font-semibold text-gray-900">{stop.canonical_name}</span>
                       <Badge tone="neutral">{stop.district}</Badge>
+                      {stop.is_ambiguous ? <Badge tone="warning">Belirsiz</Badge> : null}
                     </div>
                     {stop.address ? (
                       <p className="mt-0.5 pl-6 text-xs text-gray-500">{stop.address}</p>
                     ) : null}
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={!canManageConfig}
-                    onClick={async () => {
-                      try {
-                        await toggleSupportedStop(stop.slug);
-                        toast.success(
-                          enabled
-                            ? `${stop.canonical_name} desteklenen duraklardan kaldırıldı.`
-                            : `${stop.canonical_name} desteklenen duraklara eklendi.`,
-                        );
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : 'Durak güncellenemedi.');
-                      }
-                    }}
-                    className={`min-h-[40px] shrink-0 rounded-lg border px-3.5 text-sm font-semibold ${
-                      enabled
-                        ? 'border-green-700 bg-green-50 text-green-800'
-                        : 'border-gray-300 bg-white text-gray-600'
-                    }`}
-                  >
-                    {enabled ? 'Destekleniyor' : 'Kapalı'}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {canManageConfig ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditingMasterStop(stop);
+                          setStopNameInput(stop.canonical_name);
+                          setStopDistrictInput(stop.district || 'Gebze');
+                          setStopAddressInput(stop.address || '');
+                          setStopMapsInput(stop.maps_url || '');
+                          setStopAliasesInput((stop.aliases || []).join(', '));
+                          setStopAmbiguousInput(Boolean(stop.is_ambiguous));
+                          setStopModalOpen(true);
+                        }}
+                      >
+                        <Edit3 className="h-4 w-4" />
+                        <span>Düzenle</span>
+                      </Button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={!canManageConfig}
+                      onClick={async () => {
+                        try {
+                          await toggleSupportedStop(stop.slug);
+                          toast.success(
+                            enabled
+                              ? `${stop.canonical_name} desteklenen duraklardan kaldırıldı.`
+                              : `${stop.canonical_name} desteklenen duraklara eklendi.`,
+                          );
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : 'Durak güncellenemedi.');
+                        }
+                      }}
+                      className={`min-h-[40px] shrink-0 rounded-lg border px-3.5 text-sm font-semibold ${
+                        enabled
+                          ? 'border-green-700 bg-green-50 text-green-800'
+                          : 'border-gray-300 bg-white text-gray-600'
+                      }`}
+                    >
+                      {enabled ? 'Destekleniyor' : 'Kapalı'}
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -1561,13 +1717,20 @@ export function HrShuttlesPage() {
         </Card>
       ) : null}
 
-      {/* Modal: Araç Havuzuna Yeni Araç Ekle */}
+      {/* Modal: Araç Havuzuna Yeni Araç Ekle / Düzenle */}
       <Modal
         open={vehicleOpen}
-        title="Araç Havuzuna Yeni Servis Aracı Ekle"
-        onClose={() => setVehicleOpen(false)}
+        title={
+          editingRouteId
+            ? 'Servis Aracı & Şoför Bilgilerini Düzenle'
+            : 'Araç Havuzuna Yeni Servis Aracı Ekle'
+        }
+        onClose={() => {
+          setEditingRouteId(null);
+          setVehicleOpen(false);
+        }}
       >
-        <form onSubmit={handleCreateVehicle} className="space-y-4">
+        <form onSubmit={handleSaveVehicle} className="space-y-4">
           <Input
             label="Araç / Hat Adı"
             placeholder="Örn. Darıca 1. Araç"
@@ -1590,17 +1753,24 @@ export function HrShuttlesPage() {
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Şoför Adı"
-              value={driverName}
-              onChange={(e) => setDriverName(e.target.value)}
-            />
-            <Input
-              label="Şoför Telefonu"
-              value={driverPhone}
-              onChange={(e) => setDriverPhone(e.target.value)}
-            />
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Şoför Adı"
+                value={driverName}
+                onChange={(e) => setDriverName(e.target.value)}
+              />
+              <Input
+                label="Şoför Telefonu"
+                placeholder="05XX XXX XX XX"
+                value={driverPhone}
+                onChange={(e) => setDriverPhone(e.target.value)}
+              />
+            </div>
+            <p className="text-xs text-gray-500">
+              Şoför bu telefon numarasıyla kayıt olduğunda kendi Şoför Panelinde bu aracın
+              seferlerini otomatik görür.
+            </p>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-gray-800">
@@ -1628,7 +1798,11 @@ export function HrShuttlesPage() {
             </div>
           </div>
           <Button type="submit" fullWidth disabled={busyAction === 'create-vehicle'}>
-            {busyAction === 'create-vehicle' ? 'Kaydediliyor...' : 'Aracı Havuza Kaydet'}
+            {busyAction === 'create-vehicle'
+              ? 'Kaydediliyor...'
+              : editingRouteId
+                ? 'Değişiklikleri Kaydet'
+                : 'Aracı Havuza Kaydet'}
           </Button>
         </form>
       </Modal>
@@ -1746,6 +1920,117 @@ export function HrShuttlesPage() {
           />
           <Button type="submit" fullWidth disabled={busyAction === 'save-tpl'}>
             {busyAction === 'save-tpl' ? 'Kaydediliyor...' : 'Şablonu Kaydet'}
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Modal: Global Durak Havuzunu Düzenle / Yeni Durak Ekle */}
+      <Modal
+        open={stopModalOpen}
+        title={
+          editingMasterStop
+            ? 'Global Durak Bilgilerini Düzenle'
+            : 'Global Havuza Yeni Durak Ekle'
+        }
+        onClose={() => {
+          setStopModalOpen(false);
+          setEditingMasterStop(null);
+        }}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busyAction === 'save-stop') return;
+            setBusyAction('save-stop');
+            try {
+              await upsertMasterStop({
+                id: editingMasterStop?.id || editingMasterStop?.slug,
+                canonical_name: stopNameInput,
+                district: stopDistrictInput,
+                address: stopAddressInput,
+                maps_url: stopMapsInput || null,
+                aliases: stopAliasesInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                is_ambiguous: stopAmbiguousInput,
+                enableForWorkspace: !editingMasterStop,
+              });
+              toast.success(
+                editingMasterStop
+                  ? 'Durak bilgileri genel havuzda güncellendi.'
+                  : 'Yeni durak genel havuza ve desteklenenlere eklendi.',
+              );
+              setStopModalOpen(false);
+              setEditingMasterStop(null);
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Durak kaydedilemedi.');
+            } finally {
+              setBusyAction(null);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            Buradan yapılan değişiklikler global durak havuzunu günceller; aynı
+            durağı kullanan diğer İK firmaları ve çalışanlar da güncel adı/adresi görür.
+          </div>
+          <Input
+            label="Durak Adı"
+            placeholder="Örn. Kültür Merkezi (Çayırova Özgürlük Şb.)"
+            value={stopNameInput}
+            onChange={(e) => setStopNameInput(e.target.value)}
+            required
+          />
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-semibold text-gray-800">İlçe</label>
+            <select
+              value={stopDistrictInput}
+              onChange={(e) => setStopDistrictInput(e.target.value)}
+              className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+            >
+              {['Gebze', 'Darıca', 'Çayırova', 'Dilovası', 'Tuzla', 'Pendik', 'İzmit', 'Belirsiz'].map(
+                (d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+          <Input
+            label="Açık Adres / Tarif"
+            placeholder="Mahalle, cadde ve şube tarifi..."
+            value={stopAddressInput}
+            onChange={(e) => setStopAddressInput(e.target.value)}
+          />
+          <Input
+            label="Google Maps Linki (Opsiyonel)"
+            placeholder="https://maps.google.com/..."
+            value={stopMapsInput}
+            onChange={(e) => setStopMapsInput(e.target.value)}
+          />
+          <Input
+            label="Arama Takma Adları (Virgülle)"
+            placeholder="örn. kultur merkezi, cayirova kultur"
+            value={stopAliasesInput}
+            onChange={(e) => setStopAliasesInput(e.target.value)}
+          />
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-800">
+            <input
+              type="checkbox"
+              checked={stopAmbiguousInput}
+              onChange={(e) => setStopAmbiguousInput(e.target.checked)}
+              className="h-5 w-5 rounded border-gray-300"
+            />
+            <span>Belirsiz / şube kontrolü gerektiriyor olarak işaretle</span>
+          </label>
+          <Button type="submit" fullWidth disabled={busyAction === 'save-stop' || !stopNameInput.trim()}>
+            {busyAction === 'save-stop'
+              ? 'Kaydediliyor...'
+              : editingMasterStop
+                ? 'Genel Havuzda Güncelle'
+                : 'Havuza ve Fabrikaya Ekle'}
           </Button>
         </form>
       </Modal>

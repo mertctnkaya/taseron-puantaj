@@ -21,7 +21,11 @@ const roleTitleMap = {
 
 function HrShellFrame() {
   const { user, signOut, isDemoMode } = useAuth();
-  const { hrOrg, myRole } = useHr();
+  const { hrOrg, myRole, canManageConfig } = useHr();
+
+  const visibleNavItems = canManageConfig
+    ? navItems
+    : navItems.filter((item) => item.to !== '/hr/settings');
 
   return (
     <AppShell
@@ -29,7 +33,7 @@ function HrShellFrame() {
       subtitle={hrOrg ? hrOrg.name : 'İK Operasyon Paneli'}
       userName={user?.full_name || 'İK Kullanıcısı'}
       roleLabel={roleTitleMap[myRole]}
-      navItems={navItems}
+      navItems={visibleNavItems}
       onSignOut={signOut}
       isDemoMode={isDemoMode}
     >

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   Calendar,
   CalendarOff,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -32,7 +33,13 @@ import {
   calculateHourlyRate,
   calculateShiftHours,
   formatTrIbanDisplay,
+  getShiftTimePhase,
+  getWorker30DayReliabilityMap,
 } from '@/lib/bankUtils';
+import {
+  formatPaymentScheduleSummary,
+  generatePaymentPeriods,
+} from '@/lib/paymentScheduleUtils';
 import {
   exportMonthlyAccountingExcel,
   exportPuantajExcel,
@@ -79,6 +86,7 @@ const intentBadgeMap: Record<IntentStatus, { label: string; tone: 'success' | 'd
 export function HrShiftsPage() {
   const toast = useToast();
   const {
+    hrOrg,
     activeFactory,
     shifts,
     shiftTemplates,
@@ -86,7 +94,10 @@ export function HrShiftsPage() {
     shuttleRoutes,
     stops,
     memberships,
+    paymentBatches,
     canManageConfig,
+    canManageSensitive,
+    canLockPeriod,
     createShiftTemplate,
     toggleShiftTemplateActive,
     deleteShiftTemplate,
@@ -97,7 +108,9 @@ export function HrShiftsPage() {
     updateShiftScheduleAndWage,
     updateAttendanceRecord,
     lockShiftsInRange,
+    markPaymentBatch,
     bulkMarkComingFromParser,
+    copyComingWorkersToShift,
   } = useHr();
 
   const todayIso = toLocalDateIso(new Date());
@@ -131,6 +144,7 @@ export function HrShiftsPage() {
   const [note, setNote] = useState('');
 
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [editActualStart, setEditActualStart] = useState('');
   const [editActualEnd, setEditActualEnd] = useState('');
   const [editWage, setEditWage] = useState('');
@@ -150,6 +164,8 @@ export function HrShiftsPage() {
   );
   const dayShifts = shifts.filter((s) => s.shift_date === selectedDate);
   const activeShift = dayShifts.find((s) => s.id === selectedShiftId) || dayShifts[0] || null;
+  const activeShiftPhase = activeShift ? getShiftTimePhase(activeShift) : null;
+  const isEndedShift = activeShiftPhase === 'ended';
   const activeShiftHours = activeShift
     ? calculateShiftHours(
         activeShift.actual_start_time || activeShift.planned_start_time,
@@ -162,6 +178,24 @@ export function HrShiftsPage() {
     editActualEnd || activeShift?.planned_end_time || '',
   );
   const shiftRecords = attendance.filter((a) => a.shift_instance_id === activeShift?.id);
+  const reliabilityMap = getWorker30DayReliabilityMap(shifts, attendance);
+  const nextDayTargetShift = activeShift
+    ? (() => {
+        const nextIso = shiftIsoDate(activeShift.shift_date, 1);
+        const candidates = shifts.filter((s) => s.shift_date === nextIso && s.status === 'open');
+        return (
+          candidates.find((s) => s.planned_start_time === activeShift.planned_start_time) ||
+          candidates[0] ||
+          null
+        );
+      })()
+    : null;
+  const copyableToTomorrowCount = shiftRecords.filter(
+    (r) =>
+      r.actual_status === 'present' ||
+      r.actual_status === 'late' ||
+      (r.actual_status !== 'absent' && r.intent_status === 'coming'),
+  ).length;
   const visibleRecords =
     filterIntent === 'all'
       ? shiftRecords
@@ -216,6 +250,19 @@ export function HrShiftsPage() {
   const rangeTotalWage = accountingRows.reduce((s, r) => s + r.totalWageTl, 0);
   const rangeLockedCount = rangeShifts.filter((s) => s.status === 'locked').length;
   const rangeUnlockedCount = rangeShifts.length - rangeLockedCount;
+
+  const orgSchedule = hrOrg?.payment_schedule || null;
+  const quickPayPeriods = generatePaymentPeriods(orgSchedule, todayIso, 2, 1)
+    .filter((p) => p.startDate <= todayIso)
+    .slice(-4)
+    .reverse();
+  const matchingPeriod = quickPayPeriods.find(
+    (p) => p.startDate === accStartDate && p.endDate === accEndDate,
+  );
+  const currentPaidBatch = paymentBatches.find(
+    (b) =>
+      b.status === 'paid' && b.period_start === accStartDate && b.period_end === accEndDate,
+  );
 
   function applyTemplateToForm(tplId: string) {
     setSelectedTemplateFillId(tplId);
@@ -363,27 +410,29 @@ export function HrShiftsPage() {
           type="button"
           onClick={() => setPageTab('daily')}
           className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
-            pageTab === 'daily'
+            pageTab === 'daily' || !canManageSensitive
               ? 'border-slate-800 bg-slate-800 text-white'
               : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
           }`}
         >
           Günlük Vardiya &amp; Yoklama
         </button>
-        <button
-          type="button"
-          onClick={() => setPageTab('accounting')}
-          className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
-            pageTab === 'accounting'
-              ? 'border-slate-800 bg-slate-800 text-white'
-              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-          }`}
-        >
-          Aylık Muhasebe &amp; Dönem Kilidi
-        </button>
+        {canManageSensitive ? (
+          <button
+            type="button"
+            onClick={() => setPageTab('accounting')}
+            className={`min-h-[44px] cursor-pointer rounded-lg border px-4 text-sm font-semibold ${
+              pageTab === 'accounting'
+                ? 'border-slate-800 bg-slate-800 text-white'
+                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            Aylık Muhasebe &amp; Dönem Kilidi
+          </button>
+        ) : null}
       </div>
 
-      {pageTab === 'daily' ? (
+      {pageTab === 'daily' || !canManageSensitive ? (
         <>
 
       {/* Sabit Günlük Vardiya Şablonları (Açılır/Kapanır Kompakt Bar) */}
@@ -620,6 +669,17 @@ export function HrShiftsPage() {
               const isSelected = activeShift?.id === s.id;
               const start = s.actual_start_time || s.planned_start_time;
               const end = s.actual_end_time || s.planned_end_time;
+              const phase = getShiftTimePhase(s);
+              const pillBadge =
+                s.status === 'locked'
+                  ? { label: 'Kilitli', cls: 'bg-amber-50 text-amber-800' }
+                  : s.status === 'closed'
+                    ? { label: 'Kapalı', cls: 'bg-gray-200 text-gray-700' }
+                    : phase === 'ended'
+                      ? { label: 'Tamamlandı', cls: 'bg-gray-200 text-gray-700' }
+                      : phase === 'in_progress'
+                        ? { label: 'Devam Ediyor', cls: 'bg-green-100 text-green-800' }
+                        : null;
               const comingCount = attendance.filter(
                 (a) => a.shift_instance_id === s.id && a.intent_status === 'coming',
               ).length;
@@ -636,17 +696,13 @@ export function HrShiftsPage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-bold">{s.title}</span>
-                    {s.status !== 'open' ? (
+                    {pillBadge ? (
                       <span
                         className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
-                          isSelected
-                            ? 'bg-white/20 text-white'
-                            : s.status === 'locked'
-                              ? 'bg-amber-50 text-amber-800'
-                              : 'bg-gray-200 text-gray-700'
+                          isSelected ? 'bg-white/20 text-white' : pillBadge.cls
                         }`}
                       >
-                        {s.status === 'locked' ? 'Kilitli' : 'Kapalı'}
+                        {pillBadge.label}
                       </span>
                     ) : null}
                   </div>
@@ -701,14 +757,26 @@ export function HrShiftsPage() {
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-bold text-gray-900">{activeShift.title}</h2>
-                  <Badge tone={activeShift.status === 'locked' ? 'warning' : 'success'}>
+                  <Badge
+                    tone={
+                      activeShift.status === 'locked'
+                        ? 'warning'
+                        : activeShift.status === 'closed' || isEndedShift
+                          ? 'neutral'
+                          : 'success'
+                    }
+                  >
                     {activeShift.status === 'locked'
                       ? 'Dönem Kilitli'
                       : activeShift.status === 'closed'
                         ? 'Kapalı'
-                        : 'Açık'}
+                        : isEndedShift
+                          ? 'Tamamlandı'
+                          : activeShiftPhase === 'in_progress'
+                            ? 'Devam Ediyor'
+                            : 'Açık'}
                   </Badge>
-                  {activeShift.daily_wage_tl ? (
+                  {canManageSensitive && activeShift.daily_wage_tl ? (
                     <Badge tone="neutral">Yevmiye: {activeShift.daily_wage_tl} TL</Badge>
                   ) : null}
                 </div>
@@ -724,7 +792,7 @@ export function HrShiftsPage() {
                   <span>
                     • {activeShift.quota ? `Kota: ${activeShift.quota} kişi` : 'Kota: Sınırsız'}
                   </span>
-                  {activeShift.overtime_hourly_wage_tl ? (
+                  {canManageSensitive && activeShift.overtime_hourly_wage_tl ? (
                     <span>• Saatlik: {activeShift.overtime_hourly_wage_tl} TL/sa</span>
                   ) : null}
                 </div>
@@ -736,7 +804,7 @@ export function HrShiftsPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {canManageConfig && activeShift.status === 'open' ? (
+                {canManageConfig && activeShift.status === 'open' && !isEndedShift ? (
                   <Button
                     type="button"
                     variant="danger"
@@ -759,7 +827,7 @@ export function HrShiftsPage() {
                       {busyAction === 'off-day' ? 'Kapatılıyor...' : 'Bugün İş Yok (Kapat)'}
                     </span>
                   </Button>
-                ) : canManageConfig && activeShift.status === 'closed' ? (
+                ) : canManageConfig && activeShift.status === 'closed' && !isEndedShift ? (
                   <Button
                     type="button"
                     variant="success"
@@ -783,6 +851,37 @@ export function HrShiftsPage() {
                     </span>
                   </Button>
                 ) : null}
+                {canManageConfig && nextDayTargetShift && copyableToTomorrowCount > 0 ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('copy-tomorrow');
+                      try {
+                        const count = await copyComingWorkersToShift(
+                          activeShift.id,
+                          nextDayTargetShift.id,
+                        );
+                        toast.success(
+                          `${count} çalışan ${nextDayTargetShift.shift_date} (${nextDayTargetShift.title}) vardiyasına Geliyorum olarak aktarıldı.`,
+                        );
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Ekip yarına aktarılamadı.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <Repeat className="h-4 w-4" />
+                    <span>
+                      {busyAction === 'copy-tomorrow'
+                        ? 'Aktarılıyor...'
+                        : `Ekibi Yarına Aktar (${copyableToTomorrowCount})`}
+                    </span>
+                  </Button>
+                ) : null}
                 {canManageConfig ? (
                   <Button
                     type="button"
@@ -794,41 +893,31 @@ export function HrShiftsPage() {
                     <span>Saat & Yevmiye Güncelle</span>
                   </Button>
                 ) : null}
-                {canManageConfig && !activeShift.template_id ? (
+                {canManageConfig && activeShift.status !== 'locked' ? (
                   <Button
                     type="button"
                     variant="secondary"
                     disabled={busyAction !== null}
-                    title="Tek seferlik vardiyayı kalıcı olarak siler"
-                    onClick={async () => {
-                      if (busyAction) return;
-                      setBusyAction('delete-shift');
-                      try {
-                        await deleteShiftInstance(activeShift.id);
-                        setSelectedShiftId('');
-                        toast.success('Tek seferlik vardiya silindi.');
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : 'Vardiya silinemedi.');
-                      } finally {
-                        setBusyAction(null);
-                      }
-                    }}
+                    title="Seçili vardiyayı onay alarak siler"
+                    onClick={() => setDeleteConfirmOpen(true)}
                   >
                     <Trash2 className="h-4 w-4 text-red-700" />
                     <span>{busyAction === 'delete-shift' ? 'Siliniyor...' : 'Vardiyayı Sil'}</span>
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    exportPuantajExcel(activeFactory?.name || 'Fabrika', activeShift, shiftRecords);
-                    toast.success('Puantaj Excel dosyası indirildi.');
-                  }}
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Puantaj Excel (.xlsx)</span>
-                </Button>
+                {canManageSensitive ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => {
+                      exportPuantajExcel(activeFactory?.name || 'Fabrika', activeShift, shiftRecords);
+                      toast.success('Puantaj Excel dosyası indirildi.');
+                    }}
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Puantaj Excel (.xlsx)</span>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </Card>
@@ -866,13 +955,14 @@ export function HrShiftsPage() {
                     <th className="py-3 pr-3">Beyan (Niyet)</th>
                     <th className="py-3 pr-3">Gerçek Yoklama</th>
                     <th className="py-3 pr-3">Saat</th>
-                    <th className="py-3">Yevmiye (TL)</th>
+                    {canManageSensitive ? <th className="py-3">Yevmiye (TL)</th> : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {visibleRecords.map((rec) => {
                     const badge = intentBadgeMap[rec.intent_status];
                     const isLocked = activeShift.status === 'locked';
+                    const relWarning = reliabilityMap.get(rec.worker_id);
                     return (
                       <tr key={rec.id}>
                         <td className="py-3 pr-3">
@@ -880,6 +970,13 @@ export function HrShiftsPage() {
                           <div className="mt-0.5">
                             <PhoneLink phone={rec.worker_phone} />
                           </div>
+                          {relWarning?.warningLabel ? (
+                            <div className="mt-1">
+                              <Badge tone={relWarning.warningLevel === 'danger' ? 'danger' : 'warning'}>
+                                {relWarning.warningLabel}
+                              </Badge>
+                            </div>
+                          ) : null}
                         </td>
                         <td className="py-3 pr-3">
                           <div className="font-medium text-gray-800">{rec.stop_name || '—'}</div>
@@ -902,7 +999,14 @@ export function HrShiftsPage() {
                           </select>
                         </td>
                         <td className="py-3 pr-3">
-                          <Badge tone={badge.tone}>{badge.label}</Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            {rec.boarding_status === 'boarded' ? (
+                              <Badge tone="success">Şoför: Aldı</Badge>
+                            ) : rec.boarding_status === 'no_show' ? (
+                              <Badge tone="danger">Şoför: Binmedi</Badge>
+                            ) : null}
+                          </div>
                           {rec.intent_reason ? (
                             <div className="mt-1 text-xs text-gray-500">{rec.intent_reason}</div>
                           ) : null}
@@ -958,22 +1062,24 @@ export function HrShiftsPage() {
                             className="min-h-[40px] w-20 rounded-lg border border-gray-300 px-2 text-sm"
                           />
                         </td>
-                        <td className="py-3">
-                          <input
-                            type="number"
-                            disabled={isLocked}
-                            value={rec.calculated_wage_tl ?? ''}
-                            onChange={(e) =>
-                              handleAttendancePatch(rec.id, {
-                                calculated_wage_tl: e.target.value ? Number(e.target.value) : null,
-                              })
-                            }
-                            placeholder={
-                              activeShift.daily_wage_tl ? String(activeShift.daily_wage_tl) : ''
-                            }
-                            className="min-h-[40px] w-24 rounded-lg border border-gray-300 px-2 text-sm font-semibold"
-                          />
-                        </td>
+                        {canManageSensitive ? (
+                          <td className="py-3">
+                            <input
+                              type="number"
+                              disabled={isLocked}
+                              value={rec.calculated_wage_tl ?? ''}
+                              onChange={(e) =>
+                                handleAttendancePatch(rec.id, {
+                                  calculated_wage_tl: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              placeholder={
+                                activeShift.daily_wage_tl ? String(activeShift.daily_wage_tl) : ''
+                              }
+                              className="min-h-[40px] w-24 rounded-lg border border-gray-300 px-2 text-sm font-semibold"
+                            />
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   })}
@@ -986,7 +1092,44 @@ export function HrShiftsPage() {
         </>
       ) : (
         <div className="space-y-4">
-          <Card>
+          <Card className="space-y-3">
+            {orgSchedule ? (
+              <div className="flex flex-col justify-between gap-2 border-b border-gray-200 pb-3 sm:flex-row sm:items-center">
+                <div className="text-xs font-semibold text-gray-700">
+                  Ödeme Planı: <span className="text-gray-900">{formatPaymentScheduleSummary(orgSchedule)}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickPayPeriods.map((p) => {
+                    const isSelected = p.startDate === accStartDate && p.endDate === accEndDate;
+                    const isBatchPaid = paymentBatches.some(
+                      (b) =>
+                        b.status === 'paid' &&
+                        b.period_start === p.startDate &&
+                        b.period_end === p.endDate,
+                    );
+                    return (
+                      <button
+                        key={`${p.startDate}-${p.endDate}`}
+                        type="button"
+                        onClick={() => {
+                          setAccStartDate(p.startDate);
+                          setAccEndDate(p.endDate);
+                        }}
+                        className={`min-h-[36px] cursor-pointer rounded-lg border px-2.5 text-xs font-semibold ${
+                          isSelected
+                            ? 'border-slate-800 bg-slate-800 text-white'
+                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
+                      >
+                        {p.label} ({p.payLabel})
+                        {isBatchPaid ? ' ✓ Ödendi' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
               <div className="flex flex-wrap items-end gap-3">
                 <Input
@@ -1027,7 +1170,7 @@ export function HrShiftsPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {canManageConfig && rangeUnlockedCount > 0 ? (
+                {canLockPeriod && rangeUnlockedCount > 0 ? (
                   <Button
                     type="button"
                     variant="secondary"
@@ -1056,7 +1199,7 @@ export function HrShiftsPage() {
                   </Button>
                 ) : null}
 
-                {canManageConfig && rangeLockedCount > 0 ? (
+                {canLockPeriod && rangeLockedCount > 0 ? (
                   <Button
                     type="button"
                     variant="secondary"
@@ -1079,6 +1222,55 @@ export function HrShiftsPage() {
                       {busyAction === 'unlock-range'
                         ? 'Açılıyor...'
                         : `Kilidi Aç (${rangeLockedCount})`}
+                    </span>
+                  </Button>
+                ) : !canLockPeriod && rangeLockedCount > 0 ? (
+                  <Badge tone="warning">Dönem Kilidi Yetkisi: İK Firma Sahibi</Badge>
+                ) : null}
+
+                {currentPaidBatch ? (
+                  <Badge tone="success">
+                    Ödendi ({new Date(currentPaidBatch.paid_at).toLocaleDateString('tr-TR')})
+                  </Badge>
+                ) : null}
+
+                {canLockPeriod && (rangeShifts.length > 0 || currentPaidBatch) ? (
+                  <Button
+                    type="button"
+                    variant={currentPaidBatch ? 'secondary' : 'success'}
+                    disabled={busyAction !== null}
+                    onClick={async () => {
+                      if (busyAction) return;
+                      setBusyAction('mark-paid');
+                      try {
+                        const nextPaid = !currentPaidBatch;
+                        await markPaymentBatch({
+                          period_start: accStartDate,
+                          period_end: accEndDate,
+                          expected_pay_date: matchingPeriod?.payDate || accEndDate,
+                          total_wage_tl: rangeTotalWage,
+                          worker_count: accountingRows.length,
+                          paid: nextPaid,
+                        });
+                        toast.success(
+                          nextPaid
+                            ? `${accStartDate} – ${accEndDate} dönemi ÖDENDİ olarak işaretlendi.`
+                            : 'Ödeme işareti kaldırıldı.',
+                        );
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Ödeme durumu güncellenemedi.');
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      {busyAction === 'mark-paid'
+                        ? 'Kaydediliyor...'
+                        : currentPaidBatch
+                          ? 'Ödeme İşaretini Kaldır'
+                          : 'Dönemi Ödendi İşaretle'}
                     </span>
                   </Button>
                 ) : null}
@@ -1442,6 +1634,70 @@ export function HrShiftsPage() {
             {busyAction === 'edit' ? 'Güncelleniyor...' : 'Güncelle ve Çalışana Yansıt'}
           </Button>
         </form>
+      </Modal>
+
+      <Modal
+        open={deleteConfirmOpen && Boolean(activeShift)}
+        title="Vardiyayı Silmeyi Onayla"
+        onClose={() => setDeleteConfirmOpen(false)}
+      >
+        {activeShift ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
+              <div className="font-bold">
+                {activeShift.shift_date} • {activeShift.title} (
+                {activeShift.actual_start_time || activeShift.planned_start_time}–
+                {activeShift.actual_end_time || activeShift.planned_end_time})
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed">
+                Bu vardiya kaydı kalıcı olarak silinecektir.
+                {shiftRecords.length > 0
+                  ? ` Bu vardiyaya ait ${shiftRecords.length} adet yoklama/puantaj kaydı da silinir.`
+                  : ''}
+              </p>
+              {activeShift.template_id ? (
+                <p className="mt-1.5 text-xs font-semibold">
+                  Not: Sabit vardiya şablonunuz silinmez; sadece bu tarihteki vardiya kaldırılır ve
+                  bugün/yarın yeniden otomatik açılmaz.
+                </p>
+              ) : null}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                disabled={busyAction === 'delete-shift'}
+                onClick={() => setDeleteConfirmOpen(false)}
+              >
+                Vazgeç
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                fullWidth
+                disabled={busyAction === 'delete-shift'}
+                onClick={async () => {
+                  if (busyAction) return;
+                  setBusyAction('delete-shift');
+                  try {
+                    await deleteShiftInstance(activeShift.id);
+                    setDeleteConfirmOpen(false);
+                    setSelectedShiftId('');
+                    toast.success('Vardiya silindi.');
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Vardiya silinemedi.');
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{busyAction === 'delete-shift' ? 'Siliniyor...' : 'Evet, Vardiyayı Sil'}</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

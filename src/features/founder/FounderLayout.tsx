@@ -1,5 +1,12 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { Building2, Factory as FactoryIcon, LayoutDashboard, MapPin, Users } from 'lucide-react';
+import {
+  Building2,
+  Factory as FactoryIcon,
+  FlaskConical,
+  LayoutDashboard,
+  MapPin,
+  Users,
+} from 'lucide-react';
 import { AppShell, type NavItem } from '@/components/layout/AppShell';
 import { useAuth } from '@/features/auth/AuthContext';
 import { FounderProvider } from '@/features/founder/FounderContext';
@@ -10,6 +17,7 @@ const navItems: NavItem[] = [
   { to: '/founder-console/hr-orgs', label: 'İK Firmaları', icon: <Building2 className="h-5 w-5" /> },
   { to: '/founder-console/workers', label: 'Yevmiyeciler', icon: <Users className="h-5 w-5" /> },
   { to: '/founder-console/stops', label: 'Durak Havuzu', icon: <MapPin className="h-5 w-5" /> },
+  { to: '/founder-console/dev-lab', label: 'Test / Dev Lab', icon: <FlaskConical className="h-5 w-5" /> },
 ];
 
 export function FounderLayout() {

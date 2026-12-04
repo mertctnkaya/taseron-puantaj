@@ -1,10 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  AlertTriangle,
   Building2,
   Check,
-  Eye,
-  EyeOff,
   FileUp,
   IdCard,
   Landmark,
@@ -25,7 +22,7 @@ import { useWorker } from '@/features/worker/WorkerContext';
 import { formatTrIbanDisplay, normalizeTrIban, TR_BANKS } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS } from '@/lib/documentUtils';
 import { searchMasterStops } from '@/lib/turkishSearch';
-import type { DocType } from '@/types/database';
+import type { DocType, MasterStop } from '@/types/database';
 
 const DOC_OPTIONS: DocType[] = [
   'kimlik_on',
@@ -35,6 +32,39 @@ const DOC_OPTIONS: DocType[] = [
   'saglik_raporu',
   'isg_belgesi',
 ];
+
+function ToggleSwitch({
+  checked,
+  disabled,
+  label,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? 'bg-green-700' : 'bg-slate-500'
+      }`}
+    >
+      <span
+        style={{ backgroundColor: '#ffffff' }}
+        className={`inline-block h-5 w-5 rounded-full shadow-sm transition-transform ${
+          checked ? 'translate-x-5' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  );
+}
 
 export function WorkerSettingsPage() {
   const toast = useToast();
@@ -59,15 +89,18 @@ export function WorkerSettingsPage() {
     uploadMyDocument,
     deleteMyDocument,
     updateDefaultShareSensitive,
-    updateHrShareSensitive,
+    updateHrSharePrefs,
   } = useWorker();
 
   const [stopQuery, setStopQuery] = useState('');
   const [districtFilter, setDistrictFilter] = useState('Tümü');
   const [customOpen, setCustomOpen] = useState(false);
+  const [customMode, setCustomMode] = useState<'new' | 'correction'>('new');
+  const [correctionSourceName, setCorrectionSourceName] = useState('');
   const [customName, setCustomName] = useState('');
   const [customDistrict, setCustomDistrict] = useState('Gebze');
   const [customDesc, setCustomDesc] = useState('');
+  const [customMapsUrl, setCustomMapsUrl] = useState('');
 
   const requiredBank = activeOrg?.preferred_bank || null;
   const uploadedDocTypes = new Set(myDocuments.map((d) => d.doc_type));
@@ -113,16 +146,50 @@ export function WorkerSettingsPage() {
     }
   }
 
+  function openNewStopModal() {
+    setCustomMode('new');
+    setCorrectionSourceName('');
+    setCustomName('');
+    setCustomDistrict('Gebze');
+    setCustomDesc('');
+    setCustomMapsUrl('');
+    setCustomOpen(true);
+  }
+
+  function openStopSuggestModal(stop: MasterStop) {
+    setCustomMode('correction');
+    setCorrectionSourceName(stop.canonical_name);
+    setCustomName(stop.canonical_name);
+    setCustomDistrict(
+      ['Darıca', 'Gebze', 'Çayırova'].includes(stop.district) ? stop.district : 'Diğer',
+    );
+    setCustomDesc('');
+    setCustomMapsUrl(stop.maps_url || '');
+    setCustomOpen(true);
+  }
+
   async function handleCustomStopSubmit(e: FormEvent) {
     e.preventDefault();
     if (busyAction) return;
     setBusyAction('custom-stop');
     try {
-      await requestCustomStop(customName, customDistrict, customDesc);
+      const descParts: string[] = [];
+      if (customMode === 'correction' && correctionSourceName) {
+        descParts.push(`[Durak Düzeltme: ${correctionSourceName}]`);
+      }
+      if (customDesc.trim()) {
+        descParts.push(customDesc.trim());
+      }
+      await requestCustomStop(customName, customDistrict, descParts.join(' | '), customMapsUrl);
       setCustomOpen(false);
       setCustomName('');
       setCustomDesc('');
-      toast.success('Özel durak bildiriminiz İK yöneticinize iletildi.');
+      setCustomMapsUrl('');
+      toast.success(
+        customMode === 'correction'
+          ? 'Durak düzeltme öneriniz İK yöneticinize iletildi.'
+          : 'Özel durak bildiriminiz İK yöneticinize iletildi.',
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Bildirim gönderilemedi.');
     } finally {
@@ -206,7 +273,7 @@ export function WorkerSettingsPage() {
               <MapPin className="h-5 w-5 text-slate-700" />
               <h2 className="text-lg font-bold text-gray-900">Biniş Durağımı Seç</h2>
             </div>
-            <Button type="button" variant="secondary" onClick={() => setCustomOpen(true)}>
+            <Button type="button" variant="secondary" onClick={openNewStopModal}>
               <Plus className="h-4 w-4" />
               <span>Durağım Listede Yok / İK'ya Bildir</span>
             </Button>
@@ -240,36 +307,45 @@ export function WorkerSettingsPage() {
             {searchResults.map((stop) => {
               const selected = activeMembership.primary_stop_slug === stop.slug;
               return (
-                <button
+                <div
                   key={stop.slug}
-                  type="button"
-                  onClick={() => handleSelectStop(stop.slug)}
-                  className={`flex w-full items-start justify-between gap-3 p-3.5 text-left transition-colors ${
+                  className={`flex flex-wrap items-center justify-between gap-2 p-3.5 transition-colors sm:flex-nowrap ${
                     selected ? 'bg-green-50' : 'bg-white hover:bg-gray-50'
                   }`}
                 >
-                  <div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectStop(stop.slug)}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-gray-900">{stop.canonical_name}</span>
                       <Badge tone="neutral">{stop.district}</Badge>
-                      {stop.is_ambiguous ? (
-                        <Badge tone="warning">
-                          <AlertTriangle className="h-3 w-3" />
-                          <span>Şubeyi Kontrol Edin</span>
-                        </Badge>
-                      ) : null}
                     </div>
                     {stop.address ? (
                       <p className="mt-0.5 text-xs text-gray-600">{stop.address}</p>
                     ) : null}
+                  </button>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {stop.is_ambiguous ? (
+                      <button
+                        type="button"
+                        onClick={() => openStopSuggestModal(stop)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-gray-100"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        <span>Doğrusunu Öner</span>
+                      </button>
+                    ) : null}
+                    {selected ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-green-700 px-2.5 py-1 text-xs font-bold text-white">
+                        <Check className="h-3.5 w-3.5" />
+                        Seçili
+                      </span>
+                    ) : null}
                   </div>
-                  {selected ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-green-700 px-2.5 py-1 text-xs font-bold text-white">
-                      <Check className="h-3.5 w-3.5" />
-                      Seçili
-                    </span>
-                  ) : null}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -478,138 +554,186 @@ export function WorkerSettingsPage() {
           aktif olabilir.
         </p>
 
-        <div className="mb-4 flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3.5 sm:flex-row sm:items-center">
-          <div>
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-slate-700" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-slate-700" />
               <span className="text-sm font-bold text-gray-900">
                 Yeni İK Katılımlarında Varsayılan Veri Paylaşımı
               </span>
             </div>
             <p className="mt-0.5 text-xs text-gray-600">
-              Yeni bir İK davet kodu ile katıldığınızda T.C. Kimlik ve belgelerinizin paylaşım
-              durumunu belirler. Her İK için aşağıdan ayrıca değiştirebilirsiniz.
+              Yeni bir İK davet kodu ile katıldığınızda T.C., IBAN ve belgelerinizin varsayılan
+              paylaşım durumunu belirler. Her İK için aşağıdan ayrı ayrı açıp kapatabilirsiniz.
             </p>
           </div>
-          <Button
-            type="button"
-            variant={defaultShareSensitiveWithHr ? 'success' : 'secondary'}
-            onClick={async () => {
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs font-semibold text-gray-700">
+              {defaultShareSensitiveWithHr ? 'Açık' : 'Gizli'}
+            </span>
+            <ToggleSwitch
+              checked={defaultShareSensitiveWithHr}
+              disabled={busyAction === 'default-share'}
+              label="Yeni İK katılımlarında varsayılan veri paylaşımı"
+              onToggle={async () => {
+                if (busyAction) return;
+                setBusyAction('default-share');
+                try {
+                  const nextVal = !defaultShareSensitiveWithHr;
+                  await updateDefaultShareSensitive(nextVal);
+                  toast.success(
+                    nextVal
+                      ? 'Varsayılan olarak yeni İK firmalarıyla kimlik/IBAN/belge paylaşımı açıldı.'
+                      : 'Varsayılan olarak yeni İK firmalarından kimlik/IBAN/belge gizlenecek.',
+                  );
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : 'Varsayılan gizlilik ayarı güncellenemedi.',
+                  );
+                } finally {
+                  setBusyAction(null);
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="mb-4 space-y-3">
+          {myMemberships.map((m) => {
+            const fallbackShare = m.share_sensitive_data ?? true;
+            const shareTc = m.share_tc ?? fallbackShare;
+            const shareIban = m.share_iban ?? fallbackShare;
+            const shareDocs = m.share_documents ?? fallbackShare;
+            const allHidden = !shareTc && !shareIban && !shareDocs;
+
+            const handleToggleField = async (
+              field: 'share_tc' | 'share_iban' | 'share_documents',
+              labelText: string,
+              currentValue: boolean,
+            ) => {
+              if (busyAction) return;
+              setBusyAction(`share-${m.id}-${field}`);
               try {
-                const nextVal = !defaultShareSensitiveWithHr;
-                await updateDefaultShareSensitive(nextVal);
+                const nextValue = !currentValue;
+                await updateHrSharePrefs(m.id, { [field]: nextValue });
                 toast.success(
-                  nextVal
-                    ? 'Varsayılan olarak yeni İK firmalarıyla kimlik/belge paylaşımı açıldı.'
-                    : 'Varsayılan olarak yeni İK firmalarından kimlik/belge gizlenecek.',
+                  nextValue
+                    ? `${m.hr_org_name} ile ${labelText} paylaşımı açıldı.`
+                    : `${m.hr_org_name} için ${labelText} gizlendi.`,
                 );
               } catch (err) {
                 toast.error(
-                  err instanceof Error ? err.message : 'Varsayılan gizlilik ayarı güncellenemedi.',
+                  err instanceof Error ? err.message : 'Paylaşım ayarı güncellenemedi.',
                 );
+              } finally {
+                setBusyAction(null);
               }
-            }}
-          >
-            {defaultShareSensitiveWithHr ? (
-              <>
-                <Eye className="h-4 w-4" />
-                <span>Varsayılan: Paylaş</span>
-              </>
-            ) : (
-              <>
-                <EyeOff className="h-4 w-4" />
-                <span>Varsayılan: Gizle</span>
-              </>
-            )}
-          </Button>
-        </div>
+            };
 
-        <div className="mb-4 space-y-2.5">
-          {myMemberships.map((m) => {
-            const sharesSensitive = m.share_sensitive_data ?? true;
             return (
               <div
                 key={m.id}
-                className={`flex flex-col justify-between gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center ${
+                className={`space-y-3 rounded-lg border p-3.5 ${
                   m.is_currently_active ? 'border-green-300 bg-green-50' : 'border-gray-200 bg-white'
                 }`}
               >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-gray-900">{m.hr_org_name}</span>
-                    <Badge tone={m.is_currently_active ? 'success' : 'neutral'}>
-                      {m.is_currently_active ? 'Aktif' : 'Pasif'}
-                    </Badge>
-                    <Badge tone={sharesSensitive ? 'success' : 'warning'}>
-                      {sharesSensitive ? 'Veri Paylaşımı: Açık' : 'Veriler Gizli'}
-                    </Badge>
+                <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-gray-900">{m.hr_org_name}</span>
+                      <Badge tone={m.is_currently_active ? 'success' : 'neutral'}>
+                        {m.is_currently_active ? 'Aktif' : 'Pasif'}
+                      </Badge>
+                      <Badge tone={allHidden ? 'warning' : 'success'}>
+                        {allHidden ? 'Tüm Hassas Veriler Gizli' : 'Paylaşım Aktif'}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-gray-600">
+                      Fabrika: {m.assigned_factory_name || 'İK tarafından atanacak'}
+                    </p>
                   </div>
-                  <p className="text-xs text-gray-600">
-                    Fabrika: {m.assigned_factory_name || 'İK tarafından atanacak'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={async () => {
-                      try {
-                        const nextShare = !sharesSensitive;
-                        await updateHrShareSensitive(m.id, nextShare);
-                        toast.success(
-                          nextShare
-                            ? `${m.hr_org_name} için kimlik ve belge paylaşımı açıldı.`
-                            : `${m.hr_org_name} için kimlik ve belgeleriniz gizlendi.`,
-                        );
-                      } catch (err) {
-                        toast.error(
-                          err instanceof Error ? err.message : 'Paylaşım ayarı güncellenemedi.',
-                        );
-                      }
-                    }}
-                  >
-                    {sharesSensitive ? (
-                      <>
-                        <EyeOff className="h-4 w-4" />
-                        <span>Verileri Gizle</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-4 w-4" />
-                        <span>Verileri Paylaş</span>
-                      </>
-                    )}
-                  </Button>
-                  {!m.is_currently_active ? (
+                  <div className="flex flex-wrap gap-2">
+                    {!m.is_currently_active ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busyAction !== null}
+                        onClick={async () => {
+                          if (busyAction) return;
+                          setBusyAction(`switch-${m.id}`);
+                          try {
+                            await switchActiveHr(m.id);
+                            toast.success(`${m.hr_org_name} aktif çalışma alanınız yapıldı.`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Geçiş yapılamadı.');
+                          } finally {
+                            setBusyAction(null);
+                          }
+                        }}
+                      >
+                        Aktif Yap
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="danger"
+                      disabled={busyAction !== null}
                       onClick={async () => {
+                        if (busyAction) return;
+                        setBusyAction(`leave-${m.id}`);
                         try {
-                          await switchActiveHr(m.id);
-                          toast.success(`${m.hr_org_name} aktif çalışma alanınız yapıldı.`);
+                          await leaveHr(m.id);
+                          toast.success(`${m.hr_org_name} firmasından ayrıldınız.`);
                         } catch (err) {
-                          toast.error(err instanceof Error ? err.message : 'Geçiş yapılamadı.');
+                          toast.error(err instanceof Error ? err.message : 'Ayrılma işlemi başarısız.');
+                        } finally {
+                          setBusyAction(null);
                         }
                       }}
                     >
-                      Aktif Yap
+                      Ayrıl
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={async () => {
-                      try {
-                        await leaveHr(m.id);
-                        toast.success(`${m.hr_org_name} firmasından ayrıldınız.`);
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : 'Ayrılma işlemi başarısız.');
-                      }
-                    }}
-                  >
-                    Ayrıl
-                  </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 border-t border-gray-200 pt-2.5 sm:grid-cols-3">
+                  {(
+                    [
+                      {
+                        field: 'share_tc' as const,
+                        title: 'T.C. Kimlik No',
+                        checked: shareTc,
+                      },
+                      {
+                        field: 'share_iban' as const,
+                        title: 'Banka & IBAN',
+                        checked: shareIban,
+                      },
+                      {
+                        field: 'share_documents' as const,
+                        title: 'Belgeler',
+                        checked: shareDocs,
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <div
+                      key={item.field}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-gray-900">{item.title}</div>
+                        <div className="text-[11px] text-gray-500">
+                          {item.checked ? 'Paylaşılıyor' : 'Gizli'}
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={item.checked}
+                        disabled={busyAction !== null}
+                        label={`${m.hr_org_name} - ${item.title}`}
+                        onToggle={() => handleToggleField(item.field, item.title, item.checked)}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
             );
@@ -634,12 +758,21 @@ export function WorkerSettingsPage() {
 
       <Modal
         open={customOpen}
-        title="Durağım Listede Yok — İK'ya Bildir"
+        title={
+          customMode === 'correction'
+            ? 'Doğrusunu Öner — İK’ya Bildir'
+            : "Durağım Listede Yok — İK'ya Bildir"
+        }
         onClose={() => setCustomOpen(false)}
       >
         <form onSubmit={handleCustomStopSubmit} className="space-y-4">
+          {customMode === 'correction' && correctionSourceName ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+              Düzeltme önerilen durak: <strong>{correctionSourceName}</strong>
+            </div>
+          ) : null}
           <Input
-            label="Durak / Bilinen Yer Adı"
+            label="Durak / Doğru Şube veya Yer Adı"
             placeholder="Örn. Osmangazi Merkez Cami Önü"
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
@@ -660,11 +793,19 @@ export function WorkerSettingsPage() {
           </div>
           <Input
             label="Tarif / Cadde / Yakın Market (Opsiyonel)"
+            placeholder="Örn. Şok karşısı, sağlık ocağı önü"
             value={customDesc}
             onChange={(e) => setCustomDesc(e.target.value)}
           />
-          <Button type="submit" fullWidth>
-            İK Yöneticisine Bildir
+          <Input
+            label="Google Maps Linki (Opsiyonel)"
+            type="url"
+            placeholder="https://maps.app.goo.gl/..."
+            value={customMapsUrl}
+            onChange={(e) => setCustomMapsUrl(e.target.value)}
+          />
+          <Button type="submit" fullWidth disabled={busyAction === 'custom-stop'}>
+            {busyAction === 'custom-stop' ? 'Gönderiliyor...' : 'İK Yöneticisine Bildir'}
           </Button>
         </form>
       </Modal>

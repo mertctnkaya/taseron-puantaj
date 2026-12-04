@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { FileCheck, Landmark, Plus, RefreshCw, Users } from 'lucide-react';
+import { CalendarRange, FileCheck, Landmark, Plus, RefreshCw, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -8,9 +8,19 @@ import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
-import { TR_BANKS } from '@/lib/bankUtils';
+import { toLocalDateIso, TR_BANKS } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS } from '@/lib/documentUtils';
-import type { DocType, HrRole } from '@/types/database';
+import {
+  formatPaymentScheduleSummary,
+  generatePaymentPeriods,
+  parsePayoutDaysText,
+} from '@/lib/paymentScheduleUtils';
+import type {
+  DocType,
+  HrRole,
+  PaymentScheduleConfig,
+  PaymentScheduleType,
+} from '@/types/database';
 
 const ALL_DOC_TYPES: DocType[] = [
   'kimlik_on',
@@ -25,10 +35,12 @@ export function HrSettingsPage() {
   const toast = useToast();
   const {
     hrOrg,
-    myRole,
+    isOrgOwner,
+    canManageConfig,
     regenerateInviteCode,
     updateRequestedDocTypes,
     updatePreferredBank,
+    updatePaymentSchedule,
     updateMemberRole,
     addHrMember,
   } = useHr();
@@ -39,14 +51,67 @@ export function HrSettingsPage() {
   const [memberPhone, setMemberPhone] = useState('');
   const [memberRole, setMemberRole] = useState<HrRole>('hr_manager');
   const [preferredBank, setPreferredBank] = useState(hrOrg?.preferred_bank || '');
+  const [payType, setPayType] = useState<PaymentScheduleType>(
+    hrOrg?.payment_schedule?.type || 'monthly_cycle',
+  );
+  const [payCycleDay, setPayCycleDay] = useState<string>(
+    String(hrOrg?.payment_schedule?.cycle_day ?? 5),
+  );
+  const [payWeeklyDay, setPayWeeklyDay] = useState<number>(
+    hrOrg?.payment_schedule?.weekly_payout_day ?? 5,
+  );
+  const [payDaysText, setPayDaysText] = useState<string>(
+    (hrOrg?.payment_schedule?.payout_days || [2, 12, 22]).join(', '),
+  );
+  const [payCutoffLag, setPayCutoffLag] = useState<string>(
+    String(hrOrg?.payment_schedule?.cutoff_lag_days ?? 0),
+  );
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   useEffect(() => {
     setPreferredBank(hrOrg?.preferred_bank || '');
   }, [hrOrg?.preferred_bank]);
 
-  const isOwner = myRole === 'org_owner';
+  useEffect(() => {
+    if (!hrOrg?.payment_schedule) return;
+    setPayType(hrOrg.payment_schedule.type);
+    setPayCycleDay(String(hrOrg.payment_schedule.cycle_day ?? 5));
+    setPayWeeklyDay(hrOrg.payment_schedule.weekly_payout_day ?? 5);
+    setPayDaysText((hrOrg.payment_schedule.payout_days || [2, 12, 22]).join(', '));
+    setPayCutoffLag(String(hrOrg.payment_schedule.cutoff_lag_days ?? 0));
+  }, [hrOrg?.payment_schedule]);
+
+  const previewPaymentConfig: PaymentScheduleConfig = {
+    type: payType,
+    cycle_day: Math.max(1, Math.min(28, Number(payCycleDay) || 1)),
+    weekly_payout_day: payWeeklyDay,
+    payout_days: parsePayoutDaysText(payDaysText),
+    cutoff_lag_days: Math.max(0, Math.min(31, Number(payCutoffLag) || 0)),
+  };
+  const previewPeriods = generatePaymentPeriods(
+    previewPaymentConfig,
+    toLocalDateIso(new Date()),
+    1,
+    1,
+  ).slice(0, 3);
+
   const requestedSet = new Set(hrOrg?.requested_doc_types || []);
+
+  if (!canManageConfig) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">İK Ekibi &amp; Belge Ayarları</h1>
+        </div>
+        <Card>
+          <p className="text-sm font-semibold text-gray-700">
+            Bu sayfaya yalnızca <strong>İK Firma Sahibi</strong> ve{' '}
+            <strong>İK Yöneticisi</strong> erişebilir.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   async function toggleDocRequirement(docType: DocType) {
     if (busyAction) return;
@@ -77,6 +142,20 @@ export function HrSettingsPage() {
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Banka ayarı kaydedilemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSavePaymentSchedule(e: FormEvent) {
+    e.preventDefault();
+    if (busyAction || !isOrgOwner) return;
+    setBusyAction('payment-schedule');
+    try {
+      await updatePaymentSchedule(previewPaymentConfig);
+      toast.success('Ödeme periyodu kuralı kaydedildi.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Ödeme periyodu kaydedilemedi.');
     } finally {
       setBusyAction(null);
     }
@@ -117,27 +196,34 @@ export function HrSettingsPage() {
             <p className="mt-1 font-mono text-xl font-bold text-slate-900">
               {hrOrg?.invite_code || '—'}
             </p>
+            {!isOrgOwner ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Davet kodunu yalnızca İK Firma Sahibi yenileyebilir.
+              </p>
+            ) : null}
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busyAction !== null}
-            onClick={async () => {
-              if (busyAction) return;
-              setBusyAction('invite');
-              try {
-                const code = await regenerateInviteCode();
-                toast.success(`Yeni davet kodu üretildi: ${code}`);
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : 'Kod yenilenemedi.');
-              } finally {
-                setBusyAction(null);
-              }
-            }}
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>{busyAction === 'invite' ? 'Üretiliyor...' : 'Yeni Kod Üret'}</span>
-          </Button>
+          {isOrgOwner ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busyAction !== null}
+              onClick={async () => {
+                if (busyAction) return;
+                setBusyAction('invite');
+                try {
+                  const code = await regenerateInviteCode();
+                  toast.success(`Yeni davet kodu üretildi: ${code}`);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : 'Kod yenilenemedi.');
+                } finally {
+                  setBusyAction(null);
+                }
+              }}
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>{busyAction === 'invite' ? 'Üretiliyor...' : 'Yeni Kod Üret'}</span>
+            </Button>
+          ) : null}
         </div>
       </Card>
 
@@ -156,9 +242,10 @@ export function HrSettingsPage() {
               Tercih Edilen Banka
             </label>
             <select
+              disabled={!isOrgOwner}
               value={preferredBank}
               onChange={(e) => setPreferredBank(e.target.value)}
-              className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
+              className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 disabled:bg-gray-100 disabled:opacity-75"
             >
               <option value="">Tüm Bankalar (Çalışan serbest seçer)</option>
               {TR_BANKS.map((bank) => (
@@ -168,9 +255,162 @@ export function HrSettingsPage() {
               ))}
             </select>
           </div>
-          <Button type="submit" variant="secondary" disabled={busyAction === 'bank'}>
-            {busyAction === 'bank' ? 'Kaydediliyor...' : 'Banka Ayarını Kaydet'}
-          </Button>
+          {isOrgOwner ? (
+            <Button type="submit" variant="secondary" disabled={busyAction === 'bank'}>
+              {busyAction === 'bank' ? 'Kaydediliyor...' : 'Banka Ayarını Kaydet'}
+            </Button>
+          ) : (
+            <span className="text-xs font-medium text-gray-500">
+              Yalnızca İK Firma Sahibi değiştirebilir.
+            </span>
+          )}
+        </form>
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarRange className="h-5 w-5 text-slate-700" />
+            <h2 className="text-lg font-bold text-gray-900">
+              Ödeme Periyodu &amp; Hakediş Döngüsü
+            </h2>
+          </div>
+          {hrOrg?.payment_schedule ? (
+            <Badge tone="success">{formatPaymentScheduleSummary(hrOrg.payment_schedule)}</Badge>
+          ) : (
+            <Badge tone="neutral">Henüz tanımlanmadı</Badge>
+          )}
+        </div>
+        <p className="mb-4 text-sm text-gray-600">
+          Çalışanlarınıza hangi sıklıkta ödeme yaptığınızı belirleyin. Aylık Muhasebe sekmesi ve
+          çalışanların kazanç takvimi bu kurala göre otomatik hesaplanır.
+        </p>
+
+        <form onSubmit={handleSavePaymentSchedule} className="space-y-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { k: 'monthly_cycle', l: "Ayın X'inden X'ine" },
+                { k: 'multi_day', l: 'Ayda Çoklu Gün (2,12,22)' },
+                { k: 'biweekly', l: '15 Günde Bir' },
+                { k: 'weekly', l: 'Haftada Bir' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.k}
+                type="button"
+                disabled={!isOrgOwner}
+                onClick={() => {
+                  setPayType(opt.k);
+                  if (opt.k === 'monthly_cycle') {
+                    setPayCycleDay('5');
+                    setPayCutoffLag('0');
+                  } else if (opt.k === 'multi_day') {
+                    setPayDaysText('2, 12, 22');
+                    setPayCutoffLag('2');
+                  } else if (opt.k === 'biweekly') {
+                    setPayCutoffLag('2');
+                  } else if (opt.k === 'weekly') {
+                    setPayWeeklyDay(5);
+                    setPayCutoffLag('5');
+                  }
+                }}
+                className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  payType === opt.k
+                    ? 'border-slate-800 bg-slate-800 text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {opt.l}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {payType === 'monthly_cycle' ? (
+              <Input
+                label="Dönem Başlangıç / Ödeme Günü (1–28)"
+                type="number"
+                min={1}
+                max={28}
+                disabled={!isOrgOwner}
+                value={payCycleDay}
+                onChange={(e) => setPayCycleDay(e.target.value)}
+                hint="Örn. 5 yazarsanız ayın 5'inden sonraki ayın 4'üne kadar hesaplanır, 5'inde yatar."
+              />
+            ) : payType === 'multi_day' ? (
+              <Input
+                label="Ayın Ödeme Günleri (Virgülle)"
+                placeholder="2, 12, 22"
+                disabled={!isOrgOwner}
+                value={payDaysText}
+                onChange={(e) => setPayDaysText(e.target.value)}
+                hint="Örn. 2, 12, 22 yazıp kesim gecikmesini 2 gün seçerseniz 1–10 arası 12'sinde, 11–20 arası 22'sinde yatar."
+              />
+            ) : payType === 'weekly' ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-gray-800">Haftalık Ödeme Günü</label>
+                <select
+                  disabled={!isOrgOwner}
+                  value={payWeeklyDay}
+                  onChange={(e) => setPayWeeklyDay(Number(e.target.value))}
+                  className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 disabled:bg-gray-100"
+                >
+                  <option value={1}>Pazartesi</option>
+                  <option value={2}>Salı</option>
+                  <option value={3}>Çarşamba</option>
+                  <option value={4}>Perşembe</option>
+                  <option value={5}>Cuma</option>
+                  <option value={6}>Cumartesi</option>
+                  <option value={7}>Pazar</option>
+                </select>
+              </div>
+            ) : (
+              <div className="flex flex-col justify-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
+                <strong className="text-gray-900">15 Günlük Standart Dönem</strong>
+                <span>Ayın 1–15 ve 16–Ay Sonu dönemleri olarak ikiye bölünür.</span>
+              </div>
+            )}
+
+            <Input
+              label="Kesim Gecikmesi (Gün)"
+              type="number"
+              min={0}
+              max={31}
+              disabled={!isOrgOwner}
+              value={payCutoffLag}
+              onChange={(e) => setPayCutoffLag(e.target.value)}
+              hint="Ödeme gününden kaç gün önce dönem kesilir? (0 = dönem biter bitmez yatar)"
+            />
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="mb-1.5 text-xs font-bold uppercase text-gray-600">
+              Canlı Dönem Önizlemesi
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {previewPeriods.map((p) => (
+                <div
+                  key={`${p.startDate}-${p.endDate}`}
+                  className="rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <span className="font-bold text-gray-900">{p.label}</span>
+                  <span className="mx-1.5 text-gray-400">→</span>
+                  <span className="font-semibold text-green-700">Ödeme: {p.payLabel}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isOrgOwner ? (
+            <Button type="submit" variant="secondary" disabled={busyAction === 'payment-schedule'}>
+              {busyAction === 'payment-schedule' ? 'Kaydediliyor...' : 'Ödeme Periyodunu Kaydet'}
+            </Button>
+          ) : (
+            <span className="block text-xs font-medium text-gray-500">
+              Ödeme periyodunu yalnızca İK Firma Sahibi değiştirebilir.
+            </span>
+          )}
         </form>
       </Card>
 
@@ -214,7 +454,7 @@ export function HrSettingsPage() {
               İK Grubu Üyeleri ({hrOrg?.members?.length || 0})
             </h2>
           </div>
-          {isOwner ? (
+          {isOrgOwner ? (
             <Button type="button" onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" />
               <span>Üye Ekle</span>
@@ -239,7 +479,7 @@ export function HrSettingsPage() {
                 </div>
               </div>
               <select
-                disabled={!isOwner}
+                disabled={!isOrgOwner}
                 value={member.role}
                 onChange={async (e) => {
                   try {
@@ -249,11 +489,11 @@ export function HrSettingsPage() {
                     toast.error(err instanceof Error ? err.message : 'Rol güncellenemedi.');
                   }
                 }}
-                className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold"
+                className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold disabled:bg-gray-100 disabled:opacity-75"
               >
                 <option value="org_owner">İK Firma Sahibi (Tam Yetki)</option>
-                <option value="hr_manager">İK Operasyon Yöneticisi</option>
-                <option value="field_supervisor">Saha Sorumlusu (Yoklama & Saat)</option>
+                <option value="hr_manager">İK Yöneticisi (Operasyon &amp; Evrak)</option>
+                <option value="field_supervisor">Saha Sorumlusu (Yoklama &amp; Servis)</option>
               </select>
             </div>
           ))}
@@ -287,9 +527,9 @@ export function HrSettingsPage() {
               onChange={(e) => setMemberRole(e.target.value as HrRole)}
               className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
             >
-              <option value="hr_manager">İK Operasyon Yöneticisi</option>
-              <option value="field_supervisor">Saha Sorumlusu (Belge/TC Göremez)</option>
-              <option value="org_owner">İK Firma Sahibi</option>
+              <option value="hr_manager">İK Yöneticisi (Operasyon &amp; Evrak)</option>
+              <option value="field_supervisor">Saha Sorumlusu (Yoklama &amp; Servis)</option>
+              <option value="org_owner">İK Firma Sahibi (Tam Yetki)</option>
             </select>
           </div>
           <Button type="submit" fullWidth disabled={busyAction === 'add-member'}>

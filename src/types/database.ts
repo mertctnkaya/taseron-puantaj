@@ -1,4 +1,5 @@
-export type SystemRole = 'super_admin' | 'hr' | 'worker';
+export type SystemRole = 'super_admin' | 'hr' | 'worker' | 'driver';
+export type BoardingStatus = 'pending' | 'boarded' | 'no_show';
 export type HrRole = 'org_owner' | 'hr_manager' | 'field_supervisor';
 export type HrOrgStatus = 'pending' | 'active' | 'suspended';
 export type StopType = 'specific_stop' | 'general_area' | 'ad_route_only';
@@ -90,12 +91,38 @@ export interface HrMember {
   is_active: boolean;
 }
 
+export type PaymentScheduleType = 'monthly_cycle' | 'weekly' | 'biweekly' | 'multi_day';
+
+export interface PaymentScheduleConfig {
+  type: PaymentScheduleType;
+  cycle_day?: number;
+  weekly_payout_day?: number;
+  payout_days?: number[];
+  cutoff_lag_days: number;
+}
+
+export interface HrPaymentBatch {
+  id: string;
+  hr_org_id: string;
+  workspace_id: string;
+  period_start: string;
+  period_end: string;
+  expected_pay_date: string | null;
+  total_wage_tl: number;
+  worker_count: number;
+  status: 'paid' | 'pending';
+  paid_at: string;
+  paid_by: string | null;
+  note: string | null;
+}
+
 export interface HrOrganization {
   id: string;
   name: string;
   invite_code: string;
   requested_doc_types: DocType[];
   preferred_bank?: string | null;
+  payment_schedule?: PaymentScheduleConfig | null;
   status: HrOrgStatus;
   created_at: string;
   members?: HrMember[];
@@ -160,6 +187,7 @@ export interface ShuttleRoute {
   plate_number: string | null;
   driver_name: string | null;
   driver_phone: string | null;
+  driver_profile_id?: string | null;
   show_driver_phone_to_workers: boolean;
   capacity: number;
   service_districts?: string[];
@@ -239,6 +267,9 @@ export interface HrWorkerMembership {
   assigned_shuttle_route_id: string | null;
   status: 'active' | 'left' | 'removed' | 'blacklisted';
   share_sensitive_data?: boolean;
+  share_tc?: boolean;
+  share_iban?: boolean;
+  share_documents?: boolean;
   docs_checklist: DocsChecklist;
   reliability_score?: number;
   late_cancel_count?: number;
@@ -279,6 +310,7 @@ export interface AttendanceRecord {
   intent_reason: string | null;
   intent_updated_at: string | null;
   actual_status: ActualAttendanceStatus;
+  boarding_status?: BoardingStatus;
   worked_start_time: string | null;
   worked_end_time: string | null;
   worked_hours: number | null;
@@ -316,6 +348,7 @@ export interface StopRequest {
   proposed_name: string;
   district: string;
   description: string | null;
+  maps_url?: string | null;
   status: 'pending_hr' | 'approved_workspace' | 'rejected';
   created_at: string;
 }

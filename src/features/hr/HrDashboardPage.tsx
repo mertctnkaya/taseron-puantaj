@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Megaphone, Pin, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Megaphone, Pin, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
+import type { StopRequest } from '@/types/database';
 
 export function HrDashboardPage() {
   const toast = useToast();
@@ -32,6 +33,12 @@ export function HrDashboardPage() {
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [annPinned, setAnnPinned] = useState(true);
+  const [reviewReq, setReviewReq] = useState<StopRequest | null>(null);
+  const [reqName, setReqName] = useState('');
+  const [reqDistrict, setReqDistrict] = useState('Gebze');
+  const [reqAddress, setReqAddress] = useState('');
+  const [reqMapsUrl, setReqMapsUrl] = useState('');
+  const [reqBusy, setReqBusy] = useState(false);
 
   const activeWorkers = memberships.filter((m) => m.status === 'active').length;
   const comingCount = attendance.filter((a) => a.intent_status === 'coming').length;
@@ -44,6 +51,26 @@ export function HrDashboardPage() {
     setCopied(true);
     toast.success('İK davet kodu kopyalandı.');
     window.setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function handleApproveReviewedStop(e: FormEvent) {
+    e.preventDefault();
+    if (!reviewReq || reqBusy) return;
+    setReqBusy(true);
+    try {
+      await resolveStopRequest(reviewReq.id, 'approved_workspace', {
+        canonical_name: reqName.trim(),
+        district: reqDistrict.trim() || 'Belirsiz',
+        address: reqAddress.trim(),
+        maps_url: reqMapsUrl.trim() || null,
+      });
+      toast.success('Durak düzenlenerek onaylandı ve durak havuzuna eklendi.');
+      setReviewReq(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Onay başarısız.');
+    } finally {
+      setReqBusy(false);
+    }
   }
 
   async function handleCreateAnnouncement(e: FormEvent) {
@@ -161,31 +188,46 @@ export function HrDashboardPage() {
                     Talep Eden: {req.worker_name}
                     {req.description ? ` — ${req.description}` : ''}
                   </div>
+                  {req.maps_url ? (
+                    <a
+                      href={req.maps_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 underline hover:text-emerald-900 dark:text-emerald-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Haritada Gör</span>
+                    </a>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <Button
                     type="button"
                     variant="success"
-                    onClick={async () => {
-                      try {
-                        await resolveStopRequest(req.id, 'approved_workspace');
-                        toast.success('Durak talebi onaylandı.');
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : 'Onay başarısız.');
-                      }
+                    disabled={reqBusy}
+                    onClick={() => {
+                      setReviewReq(req);
+                      setReqName(req.proposed_name || '');
+                      setReqDistrict(req.district || 'Gebze');
+                      setReqAddress(req.description || '');
+                      setReqMapsUrl(req.maps_url || '');
                     }}
                   >
-                    Duraklara Ekle
+                    İncele & Ekle
                   </Button>
                   <Button
                     type="button"
                     variant="danger"
+                    disabled={reqBusy}
                     onClick={async () => {
+                      setReqBusy(true);
                       try {
                         await resolveStopRequest(req.id, 'rejected');
                         toast.info('Durak talebi reddedildi.');
                       } catch (err) {
                         toast.error(err instanceof Error ? err.message : 'İşlem başarısız.');
+                      } finally {
+                        setReqBusy(false);
                       }
                     }}
                   >
@@ -284,6 +326,77 @@ export function HrDashboardPage() {
             Duyuruyu Yayınla
           </Button>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(reviewReq)}
+        title="Özel Durak Talebini İncele & Düzenle"
+        onClose={() => setReviewReq(null)}
+      >
+        {reviewReq ? (
+          <form onSubmit={handleApproveReviewedStop} className="space-y-4">
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
+              <div>
+                <span className="font-bold text-gray-900">Talep Eden:</span> {reviewReq.worker_name}
+              </div>
+              <div className="mt-1">
+                <span className="font-bold text-gray-900">Çalışanın Yazdığı:</span>{' '}
+                {reviewReq.proposed_name} ({reviewReq.district})
+                {reviewReq.description ? ` — ${reviewReq.description}` : ''}
+              </div>
+              {reviewReq.maps_url ? (
+                <a
+                  href={reviewReq.maps_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 font-semibold text-emerald-700 underline dark:text-emerald-400"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Çalışanın Gönderdiği Konumu Aç</span>
+                </a>
+              ) : null}
+            </div>
+
+            <Input
+              label="Standart Durak Adı (Düzenlenebilir)"
+              placeholder="Örn. Osmangazi Merkez Cami Önü"
+              value={reqName}
+              onChange={(e) => setReqName(e.target.value)}
+              required
+            />
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-semibold text-gray-800">İlçe</label>
+              <select
+                value={reqDistrict}
+                onChange={(e) => setReqDistrict(e.target.value)}
+                className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+              >
+                {['Gebze', 'Darıca', 'Çayırova', 'Dilovası', 'Tuzla', 'Pendik', 'İzmit', 'Belirsiz'].map(
+                  (d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+            <Input
+              label="Açık Adres / Tarif"
+              placeholder="Örn. Atatürk Cd. Bim Market önü"
+              value={reqAddress}
+              onChange={(e) => setReqAddress(e.target.value)}
+            />
+            <Input
+              label="Google Maps Linki (Opsiyonel)"
+              placeholder="https://maps.google.com/..."
+              value={reqMapsUrl}
+              onChange={(e) => setReqMapsUrl(e.target.value)}
+            />
+            <Button type="submit" variant="success" fullWidth disabled={reqBusy || !reqName.trim()}>
+              {reqBusy ? 'Ekleniyor...' : 'Onayla ve Duraklara Ekle'}
+            </Button>
+          </form>
+        ) : null}
       </Modal>
     </div>
   );
