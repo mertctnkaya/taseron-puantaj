@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
 import type { StopRequest } from '@/types/database';
@@ -357,6 +358,15 @@ export function HrDashboardPage() {
               ) : null}
             </div>
 
+            <PlaceSearchInput
+              label="Haritadan Gerçek Konum / Şube Ara"
+              onSelectPlace={(place) => {
+                setReqName(place.name);
+                setReqDistrict(place.district);
+                setReqAddress(place.address);
+                setReqMapsUrl(place.mapsUrl);
+              }}
+            />
             <Input
               label="Standart Durak Adı (Düzenlenebilir)"
               placeholder="Örn. Osmangazi Merkez Cami Önü"

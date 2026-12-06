@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { extractCoordsFromMapsUrl } from '@/lib/routeOptimizer';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { loadDemoDb, saveDemoDb, type DemoDatabase } from '@/lib/demoStore';
 import {
@@ -51,10 +52,24 @@ interface FounderContextValue {
     city: string;
     district: string;
     address: string;
+    maps_url?: string | null;
+    lat?: number | null;
+    lng?: number | null;
     gate_note: string;
     default_cancel_cutoff_time: string;
     shifts: Array<{ name: string; start_time: string; end_time: string }>;
   }) => Promise<void>;
+  updateFactoryLocation: (
+    factoryId: string,
+    patch: {
+      district: string;
+      address: string;
+      gate_note: string;
+      maps_url: string;
+      lat: number | null;
+      lng: number | null;
+    },
+  ) => Promise<void>;
   toggleFactoryActive: (factoryId: string) => Promise<void>;
   createHrOrg: (payload: { name: string; invite_code: string; status: HrOrgStatus }) => Promise<void>;
   setHrOrgStatus: (hrOrgId: string, status: HrOrgStatus) => Promise<void>;
@@ -303,11 +318,19 @@ export function FounderProvider({ children }: { children: ReactNode }) {
     city: string;
     district: string;
     address: string;
+    maps_url?: string | null;
+    lat?: number | null;
+    lng?: number | null;
     gate_note: string;
     default_cancel_cutoff_time: string;
     shifts: Array<{ name: string; start_time: string; end_time: string }>;
   }) {
     const cleanCode = payload.code.trim().toUpperCase();
+    const cleanMapsUrl = payload.maps_url?.trim() || null;
+    const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
+    const resolvedLat = payload.lat ?? extracted?.lat ?? null;
+    const resolvedLng = payload.lng ?? extracted?.lng ?? null;
+
     if (isSupabaseConfigured && supabase) {
       const { data: fac, error } = await supabase
         .from('factories')
@@ -317,6 +340,9 @@ export function FounderProvider({ children }: { children: ReactNode }) {
           city: payload.city.trim(),
           district: payload.district.trim(),
           address: payload.address.trim() || null,
+          maps_url: cleanMapsUrl,
+          lat: resolvedLat,
+          lng: resolvedLng,
           gate_note: payload.gate_note.trim() || null,
           default_cancel_cutoff_time: payload.default_cancel_cutoff_time,
         })
@@ -362,7 +388,9 @@ export function FounderProvider({ children }: { children: ReactNode }) {
       city: payload.city.trim(),
       district: payload.district.trim(),
       address: payload.address.trim() || null,
-      maps_url: null,
+      maps_url: cleanMapsUrl,
+      lat: resolvedLat,
+      lng: resolvedLng,
       gate_note: payload.gate_note.trim() || null,
       default_cancel_cutoff_time: payload.default_cancel_cutoff_time,
       is_active: true,
@@ -378,6 +406,74 @@ export function FounderProvider({ children }: { children: ReactNode }) {
       })),
     };
     commitDemo((prev) => ({ ...prev, factories: [newFactory, ...prev.factories] }));
+  }
+
+  async function updateFactoryLocation(
+    factoryId: string,
+    patch: {
+      district: string;
+      address: string;
+      gate_note: string;
+      maps_url: string;
+      lat: number | null;
+      lng: number | null;
+    },
+  ) {
+    const cleanMapsUrl = patch.maps_url.trim() || null;
+    const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
+    const resolvedLat = patch.lat ?? extracted?.lat ?? null;
+    const resolvedLng = patch.lng ?? extracted?.lng ?? null;
+    const cleanDistrict = patch.district.trim() || 'Gebze';
+    const cleanAddress = patch.address.trim() || null;
+    const cleanGateNote = patch.gate_note.trim() || null;
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: fac, error } = await supabase
+        .from('factories')
+        .update({
+          district: cleanDistrict,
+          address: cleanAddress,
+          gate_note: cleanGateNote,
+          maps_url: cleanMapsUrl,
+          lat: resolvedLat,
+          lng: resolvedLng,
+        })
+        .eq('id', factoryId)
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+      const updated = fac as Factory;
+      setDb((prev) => ({
+        ...prev,
+        factories: prev.factories.map((f) =>
+          f.id === factoryId
+            ? {
+                ...f,
+                ...updated,
+                default_cancel_cutoff_time: trimTime(updated.default_cancel_cutoff_time),
+              }
+            : f,
+        ),
+      }));
+      return;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      factories: prev.factories.map((f) =>
+        f.id === factoryId
+          ? {
+              ...f,
+              district: cleanDistrict,
+              address: cleanAddress,
+              gate_note: cleanGateNote,
+              maps_url: cleanMapsUrl,
+              lat: resolvedLat,
+              lng: resolvedLng,
+            }
+          : f,
+      ),
+    }));
   }
 
   async function toggleFactoryActive(factoryId: string) {
@@ -819,6 +915,7 @@ export function FounderProvider({ children }: { children: ReactNode }) {
         orgMemberships,
         loading,
         addFactory,
+        updateFactoryLocation,
         toggleFactoryActive,
         createHrOrg,
         setHrOrgStatus,

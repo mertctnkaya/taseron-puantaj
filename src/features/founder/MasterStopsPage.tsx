@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
 import { compareStopsByDistrict, searchMasterStops, trNormalize } from '@/lib/turkishSearch';
@@ -370,6 +371,15 @@ export function MasterStopsPage() {
         }}
       >
         <form onSubmit={handleSaveModal} className="space-y-4">
+          <PlaceSearchInput
+            label="Haritadan Yer / Cadde / İşletme Ara"
+            onSelectPlace={(place) => {
+              setCanonicalName(place.name);
+              setNewDistrict(place.district);
+              setAddress(place.address);
+              setMapsUrl(place.mapsUrl);
+            }}
+          />
           <Input
             label="Standart Durak Adı"
             placeholder="Örn. Gebze Tatlıkuyu Köprüsü"

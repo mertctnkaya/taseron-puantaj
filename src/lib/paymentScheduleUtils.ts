@@ -99,7 +99,7 @@ export function generatePaymentPeriods(
   const lag = Math.max(0, Math.min(31, Number(cfg.cutoff_lag_days ?? 0)));
 
   if (cfg.type === 'monthly_cycle') {
-    const cycleDay = Math.max(1, Math.min(28, Number(cfg.cycle_day ?? 1)));
+    const cycleDay = Math.max(1, Math.min(31, Number(cfg.cycle_day ?? 1)));
     const periods: ComputedPayPeriod[] = [];
     for (let offset = -lookbackMonths; offset <= lookaheadMonths; offset += 1) {
       const startIso = makeClampedDateIso(ref.getFullYear(), ref.getMonth() + offset, cycleDay);

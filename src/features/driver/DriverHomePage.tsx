@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Bus,
   CheckCircle2,
+  Clock,
   ExternalLink,
+  Loader2,
   MapPin,
+  Navigation,
   RefreshCw,
+  Send,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -18,9 +22,14 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { toLocalDateIso } from '@/lib/bankUtils';
 import { loadDemoDb, saveDemoDb } from '@/lib/demoStore';
 import { formatLocalPhone } from '@/lib/phoneUtils';
+import { buildGoogleMapsRouteLegs } from '@/lib/routeOptimizer';
 import { normalizeTrPhone } from '@/lib/smsOtp';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { BoardingStatus } from '@/types/database';
+
+const RouteMapModal = lazy(() =>
+  import('@/components/ui/RouteMapModal').then((m) => ({ default: m.RouteMapModal })),
+);
 
 interface DriverRouteSummary {
   id: string;
@@ -41,6 +50,8 @@ interface DriverStopItem {
   pickup_time: string | null;
   address?: string | null;
   maps_url?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 interface DriverPassengerItem {
@@ -62,6 +73,10 @@ interface DriverTripItem {
   route_name: string;
   plate_number: string | null;
   factory_name: string;
+  factory_address?: string | null;
+  factory_maps_url?: string | null;
+  factory_lat?: number | null;
+  factory_lng?: number | null;
   hr_org_name: string;
   shift_title: string;
   shift_date: string;
@@ -69,8 +84,47 @@ interface DriverTripItem {
   planned_end_time: string;
   trip_direction: 'arrival' | 'departure';
   departure_time: string | null;
+  driver_delay_minutes?: number | null;
+  driver_delay_note?: string | null;
+  driver_delay_updated_at?: string | null;
   stops: DriverStopItem[];
   passengers: DriverPassengerItem[];
+}
+
+function parseLocalDateTimeMs(dateIso: string, hhmm: string | null | undefined): number | null {
+  if (!dateIso || !hhmm) return null;
+  const dateParts = dateIso.split('-').map(Number);
+  const timeParts = hhmm.split(':').map(Number);
+  if (dateParts.length !== 3 || timeParts.length < 2) return null;
+  const [y, m, d] = dateParts;
+  const [hh, mm] = timeParts;
+  if ([y, m, d, hh, mm].some((n) => Number.isNaN(n))) return null;
+  return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+}
+
+function isDriverTripExpired(trip: DriverTripItem, nowMs: number): boolean {
+  if (trip.trip_direction === 'arrival') {
+    const startMs = parseLocalDateTimeMs(
+      trip.shift_date,
+      trip.planned_start_time || trip.departure_time,
+    );
+    if (startMs !== null) {
+      return nowMs > startMs + 60 * 60 * 1000;
+    }
+  } else {
+    const startMs = parseLocalDateTimeMs(trip.shift_date, trip.planned_start_time);
+    let endMs = parseLocalDateTimeMs(
+      trip.shift_date,
+      trip.planned_end_time || trip.departure_time,
+    );
+    if (endMs !== null) {
+      if (startMs !== null && endMs <= startMs) {
+        endMs += 24 * 60 * 60 * 1000;
+      }
+      return nowMs > endMs + 2 * 60 * 60 * 1000;
+    }
+  }
+  return trip.shift_date < toLocalDateIso(new Date(nowMs));
 }
 
 export function DriverHomePage() {
@@ -83,6 +137,10 @@ export function DriverHomePage() {
   const [trips, setTrips] = useState<DriverTripItem[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  const [delayMinutesInput, setDelayMinutesInput] = useState<string>('');
+  const [delayNoteInput, setDelayNoteInput] = useState<string>('');
+  const [savingDelay, setSavingDelay] = useState<boolean>(false);
+  const [routeMapOpen, setRouteMapOpen] = useState(false);
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (!user) return;
@@ -188,6 +246,10 @@ export function DriverHomePage() {
             route_name: sr.name,
             plate_number: sr.plate_number,
             factory_name: fac?.name || 'Fabrika',
+            factory_address: fac?.address ?? null,
+            factory_maps_url: fac?.maps_url ?? null,
+            factory_lat: fac?.lat ?? null,
+            factory_lng: fac?.lng ?? null,
             hr_org_name: org?.name || 'İK',
             shift_title: si?.title || 'Vardiya',
             shift_date: si?.shift_date || toLocalDateIso(new Date()),
@@ -195,6 +257,9 @@ export function DriverHomePage() {
             planned_end_time: si?.actual_end_time || si?.planned_end_time || '',
             trip_direction: dir,
             departure_time: t.departure_time,
+            driver_delay_minutes: t.driver_delay_minutes ?? 0,
+            driver_delay_note: t.driver_delay_note ?? null,
+            driver_delay_updated_at: t.driver_delay_updated_at ?? null,
             stops: t.stops.map((st) => {
               const master = stopBySlug.get(st.stop_slug);
               return {
@@ -204,6 +269,8 @@ export function DriverHomePage() {
                 pickup_time: st.pickup_time,
                 address: master?.address ?? null,
                 maps_url: master?.maps_url ?? null,
+                lat: master?.lat ?? null,
+                lng: master?.lng ?? null,
               };
             }),
             passengers,
@@ -230,9 +297,81 @@ export function DriverHomePage() {
   }, [loadDashboard]);
 
   const todayIso = toLocalDateIso(new Date());
-  const defaultTrip =
-    trips.find((t) => t.shift_date >= todayIso) || trips[trips.length - 1] || null;
-  const activeTrip = trips.find((t) => t.id === selectedTripId) || defaultTrip;
+  const nowMs = Date.now();
+  const visibleTrips = trips.filter((t) => !isDriverTripExpired(t, nowMs));
+  const defaultTrip = visibleTrips[0] || null;
+  const activeTrip = visibleTrips.find((t) => t.id === selectedTripId) || defaultTrip;
+
+  useEffect(() => {
+    if (!activeTrip) return;
+    setDelayMinutesInput(
+      activeTrip.driver_delay_minutes && activeTrip.driver_delay_minutes > 0
+        ? String(activeTrip.driver_delay_minutes)
+        : '',
+    );
+    setDelayNoteInput(activeTrip.driver_delay_note || '');
+  }, [activeTrip?.id, activeTrip?.driver_delay_minutes, activeTrip?.driver_delay_note]);
+
+  async function handleReportDelay(minutes: number, noteText: string) {
+    if (savingDelay || !activeTrip) return;
+    const clamped = Math.max(0, Math.min(180, Math.round(minutes || 0)));
+    const cleanNote = clamped === 0 ? null : noteText.trim() || null;
+
+    setSavingDelay(true);
+    try {
+      let updatedAt = clamped === 0 ? null : new Date().toISOString();
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('driver_report_trip_delay', {
+          p_trip_id: activeTrip.id,
+          p_delay_minutes: clamped,
+          p_note: cleanNote,
+        });
+        if (error) throw new Error(error.message);
+        const resObj = (data || {}) as { driver_delay_updated_at?: string | null };
+        if (resObj.driver_delay_updated_at !== undefined) {
+          updatedAt = resObj.driver_delay_updated_at;
+        }
+      } else {
+        const db = loadDemoDb();
+        db.shiftTrips = db.shiftTrips.map((tr) =>
+          tr.id === activeTrip.id
+            ? {
+                ...tr,
+                driver_delay_minutes: clamped,
+                driver_delay_note: cleanNote,
+                driver_delay_updated_at: updatedAt,
+              }
+            : tr,
+        );
+        saveDemoDb(db);
+      }
+
+      setTrips((prev) =>
+        prev.map((tr) =>
+          tr.id === activeTrip.id
+            ? {
+                ...tr,
+                driver_delay_minutes: clamped,
+                driver_delay_note: cleanNote,
+                driver_delay_updated_at: updatedAt,
+              }
+            : tr,
+        ),
+      );
+      setDelayMinutesInput(clamped > 0 ? String(clamped) : '');
+      setDelayNoteInput(cleanNote || '');
+
+      toast.success(
+        clamped > 0
+          ? `Yolculara +${clamped} dk gecikme duyurusu gönderildi.`
+          : 'Gecikme duyurusu temizlendi.',
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Duyuru gönderilemedi.');
+    } finally {
+      setSavingDelay(false);
+    }
+  }
 
   async function handleMarkBoarding(attendanceId: string, targetStatus: BoardingStatus) {
     if (busyRowId || !activeTrip) return;
@@ -391,7 +530,7 @@ export function DriverHomePage() {
             ))}
           </div>
 
-          {trips.length === 0 ? (
+          {visibleTrips.length === 0 ? (
             <EmptyState
               icon={<Bus className="h-10 w-10" />}
               title="Yayınlanmış Aktif Sefer Yok"
@@ -401,7 +540,7 @@ export function DriverHomePage() {
             <>
               {/* Sefer Seçici */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {trips.map((tr) => {
+                {visibleTrips.map((tr) => {
                   const isSelected = activeTrip?.id === tr.id;
                   const dirLabel = tr.trip_direction === 'departure' ? 'Akşam Dönüş' : 'Sabah Geliş';
                   return (
@@ -460,6 +599,45 @@ export function DriverHomePage() {
                             : `Kalkış: ${activeTrip.departure_time || activeTrip.planned_start_time}`}
                         </p>
                       </div>
+                      {(() => {
+                        const legs = buildGoogleMapsRouteLegs({
+                          stops: activeTrip.stops,
+                          factory: {
+                            name: activeTrip.factory_name,
+                            address: activeTrip.factory_address,
+                            maps_url: activeTrip.factory_maps_url,
+                            lat: activeTrip.factory_lat,
+                            lng: activeTrip.factory_lng,
+                          },
+                          direction: activeTrip.trip_direction,
+                        });
+                        if (activeTrip.stops.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setRouteMapOpen(true)}
+                            >
+                              <MapPin className="h-4 w-4 text-slate-700" />
+                              <span>Haritada Rotayı Gör ({activeTrip.stops.length} Durak)</span>
+                            </Button>
+                            {legs.map((leg) => (
+                              <a
+                                key={leg.label}
+                                href={leg.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-800"
+                              >
+                                <Navigation className="h-4 w-4" />
+                                <span>{leg.label}</span>
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5 text-center">
@@ -474,6 +652,76 @@ export function DriverHomePage() {
                       <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
                         <div className="text-2xl font-extrabold text-gray-900">{pendingCount}</div>
                         <div className="text-xs font-bold text-gray-600">Bekleyen</div>
+                      </div>
+                    </div>
+
+                    {/* Şoför Gecikme Duyurusu */}
+                    <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-amber-950">
+                          <Clock className="h-4 w-4 text-amber-800" />
+                          <span>Geç Kalma Duyurusu (Yolcuların Ekranına Gider)</span>
+                        </div>
+                        {(activeTrip.driver_delay_minutes ?? 0) > 0 ? (
+                          <Badge tone="warning">
+                            Yayında: +{activeTrip.driver_delay_minutes} dk gecikme
+                          </Badge>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {[5, 10, 15, 20].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={savingDelay}
+                            onClick={() => void handleReportDelay(m, delayNoteInput)}
+                            className="min-h-10 cursor-pointer rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
+                          >
+                            +{m} dk
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min={0}
+                          max={180}
+                          value={delayMinutesInput}
+                          onChange={(e) => setDelayMinutesInput(e.target.value)}
+                          placeholder="Dakika (örn. 12)"
+                          className="min-h-10 w-32 rounded-lg border border-amber-300 bg-white px-2.5 text-sm font-semibold text-gray-900"
+                        />
+                        <input
+                          type="text"
+                          value={delayNoteInput}
+                          onChange={(e) => setDelayNoteInput(e.target.value)}
+                          placeholder="Kısa not (opsiyonel, örn. trafik var)"
+                          className="min-h-10 min-w-[200px] flex-1 rounded-lg border border-amber-300 bg-white px-2.5 text-sm text-gray-900"
+                        />
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={savingDelay}
+                          onClick={() =>
+                            void handleReportDelay(Number(delayMinutesInput || 0), delayNoteInput)
+                          }
+                        >
+                          {savingDelay ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Send className="h-4 w-4" />
+                          )}
+                          <span>{savingDelay ? 'Gönderiliyor...' : 'Duyuru Gönder'}</span>
+                        </Button>
+                        {(activeTrip.driver_delay_minutes ?? 0) > 0 ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={savingDelay}
+                            onClick={() => void handleReportDelay(0, '')}
+                          >
+                            Temizle
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
                   </Card>
@@ -581,6 +829,46 @@ export function DriverHomePage() {
           )}
         </>
       )}
+
+      {routeMapOpen && activeTrip ? (
+        <Suspense fallback={null}>
+          <RouteMapModal
+            open={routeMapOpen}
+            title={`${activeTrip.factory_name} — ${activeTrip.route_name}`}
+            onClose={() => setRouteMapOpen(false)}
+            stops={activeTrip.stops.map((st) => ({
+              stop_slug: st.stop_slug,
+              stop_name: st.stop_name,
+              pickup_time: st.pickup_time,
+              address: st.address,
+              maps_url: st.maps_url,
+              lat: st.lat,
+              lng: st.lng,
+              passengerCount: activeTrip.passengers.filter((p) => p.stop_slug === st.stop_slug)
+                .length,
+            }))}
+            factory={{
+              name: activeTrip.factory_name,
+              address: activeTrip.factory_address,
+              maps_url: activeTrip.factory_maps_url,
+              lat: activeTrip.factory_lat,
+              lng: activeTrip.factory_lng,
+            }}
+            direction={activeTrip.trip_direction}
+            legs={buildGoogleMapsRouteLegs({
+              stops: activeTrip.stops,
+              factory: {
+                name: activeTrip.factory_name,
+                address: activeTrip.factory_address,
+                maps_url: activeTrip.factory_maps_url,
+                lat: activeTrip.factory_lat,
+                lng: activeTrip.factory_lng,
+              },
+              direction: activeTrip.trip_direction,
+            })}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

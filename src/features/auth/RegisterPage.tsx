@@ -14,7 +14,6 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [selectedRole, setSelectedRole] = useState<'worker' | 'driver'>('worker');
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -98,7 +97,7 @@ export function RegisterPage() {
         phone,
         email,
         password,
-        role: selectedRole,
+        role: 'worker',
       });
       toast.success('Hesabınız başarıyla oluşturuldu.');
       navigate('/', { replace: true });
@@ -126,40 +125,6 @@ export function RegisterPage() {
         <Card>
           {step === 'form' ? (
             <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <span className="block text-sm font-semibold text-gray-800">Hesap Türü</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole('worker')}
-                    className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-sm font-semibold ${
-                      selectedRole === 'worker'
-                        ? 'border-slate-800 bg-slate-800 text-white'
-                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    Yevmiyeci Çalışan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedRole('driver')}
-                    className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-sm font-semibold ${
-                      selectedRole === 'driver'
-                        ? 'border-slate-800 bg-slate-800 text-white'
-                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    Servis Şoförü
-                  </button>
-                </div>
-                {selectedRole === 'driver' ? (
-                  <p className="text-xs text-gray-600">
-                    İK yöneticinizin araç kartına yazdığı cep telefonu ile kayıt olun; seferleriniz
-                    otomatik açılır.
-                  </p>
-                ) : null}
-              </div>
-
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
                   label="Ad"

@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { Ban, Copy, Download, ExternalLink, FileText, Search, ShieldAlert } from 'lucide-react';
+import {
+  Ban,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Loader2,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  UserMinus,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
+import { SearchableStopSelect } from '@/components/ui/SearchableStopSelect';
 import { useToast } from '@/components/ui/Toast';
 import { useHr, type DocsChecklist } from '@/features/hr/HrContext';
 import { formatTrIbanDisplay, getWorker30DayReliabilityMap } from '@/lib/bankUtils';
@@ -35,20 +47,30 @@ export function HrWorkersPage() {
   } = useHr();
 
   const [query, setQuery] = useState('');
-  const [riskOnly, setRiskOnly] = useState(false);
+  const [viewFilter, setViewFilter] = useState<'active' | 'risky' | 'blacklisted'>('active');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<HrWorkerMembership | null>(null);
   const [inspectMember, setInspectMember] = useState<HrWorkerMembership | null>(null);
   const [docBusyId, setDocBusyId] = useState<string | null>(null);
 
   const reliabilityMap = getWorker30DayReliabilityMap(shifts, attendance);
-  const riskyWorkerCount = memberships.filter(
+  const activeMemberships = memberships.filter((m) => m.status === 'active');
+  const blacklistedMemberships = memberships.filter((m) => m.status === 'blacklisted');
+  const riskyWorkerCount = activeMemberships.filter(
     (m) => (reliabilityMap.get(m.worker_id)?.warningLevel ?? 'none') !== 'none',
   ).length;
 
+  const baseList =
+    viewFilter === 'blacklisted'
+      ? blacklistedMemberships
+      : viewFilter === 'risky'
+        ? activeMemberships.filter(
+            (m) => (reliabilityMap.get(m.worker_id)?.warningLevel ?? 'none') !== 'none',
+          )
+        : activeMemberships;
+
   const normQ = trNormalize(query);
-  const filtered = memberships.filter((m) => {
-    if (riskOnly && (reliabilityMap.get(m.worker_id)?.warningLevel ?? 'none') === 'none') {
-      return false;
-    }
+  const filtered = baseList.filter((m) => {
     if (!normQ) return true;
     const stopName = stops.find((s) => s.slug === m.primary_stop_slug)?.canonical_name || '';
     return trNormalize(`${m.worker_name} ${m.worker_phone || ''} ${stopName}`).includes(normQ);
@@ -106,12 +128,21 @@ export function HrWorkersPage() {
     membershipId: string,
     patch: Parameters<typeof updateWorkerMembership>[1],
     successText: string,
+    actionKey?: string,
   ) {
+    if (actionKey) {
+      if (busyAction) return;
+      setBusyAction(actionKey);
+    }
     try {
       await updateWorkerMembership(membershipId, patch);
       toast.success(successText);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Çalışan bilgisi güncellenemedi.');
+    } finally {
+      if (actionKey) {
+        setBusyAction(null);
+      }
     }
   }
 
@@ -130,7 +161,7 @@ export function HrWorkersPage() {
       </div>
 
       <Card>
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mb-4 flex flex-col gap-2.5">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-gray-400" />
             <input
@@ -141,19 +172,59 @@ export function HrWorkersPage() {
               className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
             />
           </div>
-          {riskyWorkerCount > 0 ? (
-            <Button
+          <div className="flex flex-wrap gap-2">
+            <button
               type="button"
-              variant={riskOnly ? 'danger' : 'secondary'}
-              onClick={() => setRiskOnly((v) => !v)}
+              onClick={() => setViewFilter('active')}
+              className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                viewFilter === 'active'
+                  ? 'border-slate-800 bg-slate-800 text-white'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
             >
-              <ShieldAlert className="h-4 w-4" />
-              <span>Riskli Çalışanlar ({riskyWorkerCount})</span>
-            </Button>
-          ) : null}
+              <span>Aktifler ({activeMemberships.length})</span>
+            </button>
+            {riskyWorkerCount > 0 || viewFilter === 'risky' ? (
+              <button
+                type="button"
+                onClick={() => setViewFilter('risky')}
+                className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                  viewFilter === 'risky'
+                    ? 'border-amber-700 bg-amber-700 text-white'
+                    : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                <ShieldAlert className="h-4 w-4" />
+                <span>Riskli Çalışanlar ({riskyWorkerCount})</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setViewFilter('blacklisted')}
+              className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                viewFilter === 'blacklisted'
+                  ? 'border-red-700 bg-red-700 text-white'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <Ban className="h-4 w-4" />
+              <span>Kara Liste ({blacklistedMemberships.length})</span>
+            </button>
+          </div>
         </div>
 
         <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+              {normQ
+                ? 'Aramanızla eşleşen çalışan bulunamadı.'
+                : viewFilter === 'blacklisted'
+                  ? 'Kara listede çalışan bulunmuyor.'
+                  : viewFilter === 'risky'
+                    ? 'Son 30 günde risk uyarısı olan çalışan bulunmuyor.'
+                    : 'Aktif çalışan bulunmuyor.'}
+            </div>
+          ) : null}
           {filtered.map((m) => {
             const missingDocs = CHECKLIST_KEYS.some((k) => !m.docs_checklist[k.key]);
             const reliability = m.reliability_score ?? 100;
@@ -254,24 +325,17 @@ export function HrWorkersPage() {
                     ))}
                   </select>
 
-                  <select
-                    value={m.primary_stop_slug || ''}
-                    onChange={(e) =>
+                  <SearchableStopSelect
+                    stops={stops}
+                    value={m.primary_stop_slug || null}
+                    onChange={(slug) =>
                       handleUpdateMembership(
                         m.id,
-                        { primary_stop_slug: e.target.value || null },
+                        { primary_stop_slug: slug },
                         'Biniş durağı güncellendi.',
                       )
                     }
-                    className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
-                  >
-                    <option value="">Durak Seçilmedi</option>
-                    {stops.map((st) => (
-                      <option key={st.slug} value={st.slug}>
-                        {st.canonical_name} ({st.district})
-                      </option>
-                    ))}
-                  </select>
+                  />
 
                   <select
                     value={m.assigned_shuttle_route_id || ''}
@@ -282,7 +346,9 @@ export function HrWorkersPage() {
                         'Servis aracı ataması güncellendi.',
                       )
                     }
-                    className="min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm"
+                    className={`min-h-[42px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm ${
+                      canManageSensitive ? '' : 'sm:col-span-2'
+                    }`}
                   >
                     <option value="">Servis Aracı Atanmadı</option>
                     {shuttleRoutes.map((sr) => (
@@ -292,37 +358,79 @@ export function HrWorkersPage() {
                     ))}
                   </select>
 
-                  <div className="flex gap-2">
-                    {canManageSensitive ? (
-                      <Button
+                  {canManageSensitive ? (
+                    <button
+                      type="button"
+                      onClick={() => setInspectMember(m)}
+                      className="inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-100"
+                    >
+                      <FileText className="h-4 w-4" />
+                      <span>Profil &amp; Belge</span>
+                    </button>
+                  ) : null}
+
+                  {canManageConfig ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5 sm:col-span-2">
+                      {m.status === 'blacklisted' ? (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() =>
+                            handleUpdateMembership(
+                              m.id,
+                              { status: 'active' },
+                              `${m.worker_name} kara listeden çıkarıldı ve aktif kadroya alındı.`,
+                              `status-${m.id}`,
+                            )
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {busyAction === `status-${m.id}` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {busyAction === `status-${m.id}`
+                              ? 'İşleniyor...'
+                              : 'Kara Listeden Çıkar'}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() =>
+                            handleUpdateMembership(
+                              m.id,
+                              { status: 'blacklisted' },
+                              `${m.worker_name} kara listeye alındı.`,
+                              `status-${m.id}`,
+                            )
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {busyAction === `status-${m.id}` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Ban className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {busyAction === `status-${m.id}` ? 'İşleniyor...' : 'Kara Listeye Al'}
+                          </span>
+                        </button>
+                      )}
+                      <button
                         type="button"
-                        variant="secondary"
-                        className="flex-1"
-                        onClick={() => setInspectMember(m)}
+                        disabled={busyAction !== null}
+                        onClick={() => setRemoveTarget(m)}
+                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        <FileText className="h-4 w-4" />
-                        <span>Profil & Belge</span>
-                      </Button>
-                    ) : null}
-                    {canManageConfig ? (
-                      <Button
-                        type="button"
-                        variant={m.status === 'blacklisted' ? 'success' : 'danger'}
-                        onClick={() =>
-                          handleUpdateMembership(
-                            m.id,
-                            { status: m.status === 'blacklisted' ? 'active' : 'blacklisted' },
-                            m.status === 'blacklisted'
-                              ? 'Çalışan kara listeden çıkarıldı.'
-                              : 'Çalışan kara listeye alındı.',
-                          )
-                        }
-                        title="Kara Liste İşlemi"
-                      >
-                        <Ban className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                  </div>
+                        <UserMinus className="h-3.5 w-3.5" />
+                        <span>Kadrodan Çıkar</span>
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -452,6 +560,60 @@ export function HrWorkersPage() {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(removeTarget)}
+        title="Çalışanı Kadrodan Çıkar"
+        onClose={() => {
+          if (!busyAction) setRemoveTarget(null);
+        }}
+      >
+        {removeTarget ? (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-700">
+              <strong>{removeTarget.worker_name}</strong> adlı çalışanı İK kadronuzdan çıkarmak
+              istediğinize emin misiniz? Bu işlem sonrası çalışan sizin vardiyalarınıza beyan
+              veremez; geçmiş puantaj ve yevmiye kayıtları korunur.
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={() => setRemoveTarget(null)}
+              >
+                Vazgeç
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={busyAction !== null}
+                onClick={async () => {
+                  const target = removeTarget;
+                  await handleUpdateMembership(
+                    target.id,
+                    { status: 'removed' },
+                    `${target.worker_name} kadrodan çıkarıldı.`,
+                    `remove-${target.id}`,
+                  );
+                  setRemoveTarget(null);
+                }}
+              >
+                {busyAction === `remove-${removeTarget.id}` ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserMinus className="h-4 w-4" />
+                )}
+                <span>
+                  {busyAction === `remove-${removeTarget.id}`
+                    ? 'Çıkarılıyor...'
+                    : 'Evet, Kadrodan Çıkar'}
+                </span>
+              </Button>
             </div>
           </div>
         ) : null}

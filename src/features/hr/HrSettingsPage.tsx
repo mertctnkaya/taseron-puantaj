@@ -1,11 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarRange, FileCheck, Landmark, Plus, RefreshCw, Users } from 'lucide-react';
+import {
+  CalendarRange,
+  ExternalLink,
+  FileCheck,
+  Landmark,
+  MapPin,
+  Plus,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
 import { toLocalDateIso, TR_BANKS } from '@/lib/bankUtils';
@@ -15,6 +25,7 @@ import {
   generatePaymentPeriods,
   parsePayoutDaysText,
 } from '@/lib/paymentScheduleUtils';
+import { extractCoordsFromMapsUrl } from '@/lib/routeOptimizer';
 import type {
   DocType,
   HrRole,
@@ -35,12 +46,14 @@ export function HrSettingsPage() {
   const toast = useToast();
   const {
     hrOrg,
+    activeFactory,
     isOrgOwner,
     canManageConfig,
     regenerateInviteCode,
     updateRequestedDocTypes,
     updatePreferredBank,
     updatePaymentSchedule,
+    updateFactoryLocation,
     updateMemberRole,
     addHrMember,
   } = useHr();
@@ -51,6 +64,18 @@ export function HrSettingsPage() {
   const [memberPhone, setMemberPhone] = useState('');
   const [memberRole, setMemberRole] = useState<HrRole>('hr_manager');
   const [preferredBank, setPreferredBank] = useState(hrOrg?.preferred_bank || '');
+  const [facDistrict, setFacDistrict] = useState(activeFactory?.district || 'Gebze');
+  const [facAddress, setFacAddress] = useState(activeFactory?.address || '');
+  const [facGateNote, setFacGateNote] = useState(activeFactory?.gate_note || '');
+  const [facMapsUrl, setFacMapsUrl] = useState(activeFactory?.maps_url || '');
+  const [facLat, setFacLat] = useState<number | null>(() => {
+    const parsed = extractCoordsFromMapsUrl(activeFactory?.maps_url);
+    return activeFactory?.lat ?? parsed?.lat ?? null;
+  });
+  const [facLng, setFacLng] = useState<number | null>(() => {
+    const parsed = extractCoordsFromMapsUrl(activeFactory?.maps_url);
+    return activeFactory?.lng ?? parsed?.lng ?? null;
+  });
   const [payType, setPayType] = useState<PaymentScheduleType>(
     hrOrg?.payment_schedule?.type || 'monthly_cycle',
   );
@@ -71,6 +96,25 @@ export function HrSettingsPage() {
   useEffect(() => {
     setPreferredBank(hrOrg?.preferred_bank || '');
   }, [hrOrg?.preferred_bank]);
+
+  useEffect(() => {
+    if (!activeFactory) return;
+    const parsed = extractCoordsFromMapsUrl(activeFactory.maps_url);
+    setFacDistrict(activeFactory.district || 'Gebze');
+    setFacAddress(activeFactory.address || '');
+    setFacGateNote(activeFactory.gate_note || '');
+    setFacMapsUrl(activeFactory.maps_url || '');
+    setFacLat(activeFactory.lat ?? parsed?.lat ?? null);
+    setFacLng(activeFactory.lng ?? parsed?.lng ?? null);
+  }, [
+    activeFactory?.id,
+    activeFactory?.district,
+    activeFactory?.address,
+    activeFactory?.gate_note,
+    activeFactory?.maps_url,
+    activeFactory?.lat,
+    activeFactory?.lng,
+  ]);
 
   useEffect(() => {
     if (!hrOrg?.payment_schedule) return;
@@ -179,6 +223,27 @@ export function HrSettingsPage() {
     }
   }
 
+  async function handleSaveFactoryLocation(e: FormEvent) {
+    e.preventDefault();
+    if (busyAction || !activeFactory || !canManageConfig) return;
+    setBusyAction('factory_loc');
+    try {
+      await updateFactoryLocation({
+        district: facDistrict,
+        address: facAddress,
+        gate_note: facGateNote,
+        maps_url: facMapsUrl,
+        lat: facLat,
+        lng: facLng,
+      });
+      toast.success(`${activeFactory.name} konumu kaydedildi.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Fabrika konumu kaydedilemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div>
@@ -267,6 +332,101 @@ export function HrSettingsPage() {
         </form>
       </Card>
 
+      {activeFactory ? (
+        <Card>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MapPin className="h-5 w-5 text-slate-700" />
+              <h2 className="text-lg font-bold text-gray-900">
+                Fabrika Konumu &amp; Servis Varış Noktası
+              </h2>
+            </div>
+            {facLat != null && facLng != null ? (
+              <Badge tone="success">
+                Koordinat kayıtlı ({facLat.toFixed(4)}, {facLng.toFixed(4)})
+              </Badge>
+            ) : (
+              <Badge tone="warning">
+                Konum tanımlı değil — haritada Gebze merkez varsayılıyor
+              </Badge>
+            )}
+          </div>
+          <p className="mb-4 text-sm text-gray-600">
+            <strong>{activeFactory.name}</strong> için servis rota optimizasyonu ve şoför
+            navigasyonunun kullanacağı gerçek fabrika giriş noktasını belirleyin.
+          </p>
+
+          <form onSubmit={handleSaveFactoryLocation} className="space-y-4">
+            <PlaceSearchInput
+              label="Haritadan Fabrika / Giriş Kapısı Ara"
+              placeholder="Örn. TAYSAD, GOSB, fabrika adı veya cadde..."
+              biasCenter={facLat != null && facLng != null ? { lat: facLat, lng: facLng } : null}
+              onSelectPlace={(place) => {
+                setFacDistrict(place.district);
+                setFacAddress(place.address);
+                setFacMapsUrl(place.mapsUrl);
+                setFacLat(place.lat);
+                setFacLng(place.lng);
+              }}
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="İlçe"
+                value={facDistrict}
+                onChange={(e) => setFacDistrict(e.target.value)}
+                required
+                disabled={!canManageConfig}
+              />
+              <Input
+                label="Servis Giriş Kapısı Notu"
+                value={facGateNote}
+                onChange={(e) => setFacGateNote(e.target.value)}
+                placeholder="Örn. B Kapısı / Personel Girişi"
+                disabled={!canManageConfig}
+              />
+            </div>
+            <Input
+              label="Açık Adres"
+              value={facAddress}
+              onChange={(e) => setFacAddress(e.target.value)}
+              placeholder="OSB, cadde, no..."
+              disabled={!canManageConfig}
+            />
+            <Input
+              label="Google Maps Linki"
+              value={facMapsUrl}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFacMapsUrl(val);
+                const parsed = extractCoordsFromMapsUrl(val);
+                setFacLat(parsed?.lat ?? null);
+                setFacLng(parsed?.lng ?? null);
+              }}
+              placeholder="https://maps.google.com/?q=40.8...,29.4..."
+              disabled={!canManageConfig}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {facMapsUrl.trim() ? (
+                <a
+                  href={facMapsUrl.trim()}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
+                >
+                  <span>Haritada Aç</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <span />
+              )}
+              <Button type="submit" disabled={!canManageConfig || busyAction === 'factory_loc'}>
+                {busyAction === 'factory_loc' ? 'Kaydediliyor...' : 'Fabrika Konumunu Kaydet'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -329,14 +489,14 @@ export function HrSettingsPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {payType === 'monthly_cycle' ? (
               <Input
-                label="Dönem Başlangıç / Ödeme Günü (1–28)"
+                label="Dönem Başlangıç / Ödeme Günü (1–31)"
                 type="number"
                 min={1}
-                max={28}
+                max={31}
                 disabled={!isOrgOwner}
                 value={payCycleDay}
                 onChange={(e) => setPayCycleDay(e.target.value)}
-                hint="Örn. 5 yazarsanız ayın 5'inden sonraki ayın 4'üne kadar hesaplanır, 5'inde yatar."
+                hint="Örn. 5 yazarsanız ayın 5'inden sonraki ayın 4'üne kadar hesaplanır; 31 yazarsanız kısa aylarda otomatik ay sonu esas alınır."
               />
             ) : payType === 'multi_day' ? (
               <Input
@@ -471,7 +631,6 @@ export function HrSettingsPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-gray-900">{member.full_name}</span>
-                  <Badge tone="neutral">{member.role}</Badge>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                   <span>{member.email}</span>

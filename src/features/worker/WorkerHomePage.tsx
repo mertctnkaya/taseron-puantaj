@@ -16,6 +16,7 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DriverDelayAlert } from '@/components/ui/DriverDelayAlert';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
@@ -406,6 +407,16 @@ export function WorkerHomePage() {
               </Link>
             </div>
           </div>
+          {(activeHeroTrip.driver_delay_minutes ?? 0) > 0 ? (
+            <div className="mt-3">
+              <DriverDelayAlert
+                delayMinutes={activeHeroTrip.driver_delay_minutes}
+                note={activeHeroTrip.driver_delay_note}
+                updatedAt={activeHeroTrip.driver_delay_updated_at}
+                baseTime={activeHeroTime}
+              />
+            </div>
+          ) : null}
         </Card>
       ) : null}
 

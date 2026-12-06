@@ -17,8 +17,10 @@ import {
   PlayCircle,
   Plus,
   Repeat,
+  Search,
   Trash2,
   Unlock,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -45,6 +47,7 @@ import {
   exportPuantajExcel,
   type MonthlyAccountingRow,
 } from '@/lib/exportUtils';
+import { trNormalize } from '@/lib/turkishSearch';
 import type { IntentStatus, ShiftStatus } from '@/types/database';
 
 function toLocalDateIso(date: Date): string {
@@ -111,6 +114,7 @@ export function HrShiftsPage() {
     markPaymentBatch,
     bulkMarkComingFromParser,
     copyComingWorkersToShift,
+    bulkApproveComingAttendance,
   } = useHr();
 
   const todayIso = toLocalDateIso(new Date());
@@ -128,6 +132,7 @@ export function HrShiftsPage() {
   const [selectedShiftId, setSelectedShiftId] = useState<string>('');
   const [selectedTemplateFillId, setSelectedTemplateFillId] = useState<string>('');
   const [filterIntent, setFilterIntent] = useState<string>('all');
+  const [attendanceSearch, setAttendanceSearch] = useState<string>('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -196,10 +201,27 @@ export function HrShiftsPage() {
       r.actual_status === 'late' ||
       (r.actual_status !== 'absent' && r.intent_status === 'coming'),
   ).length;
-  const visibleRecords =
+  const pendingComingCount = shiftRecords.filter(
+    (r) => r.intent_status === 'coming' && r.actual_status === 'pending',
+  ).length;
+  const intentFilteredRecords =
     filterIntent === 'all'
       ? shiftRecords
       : shiftRecords.filter((r) => r.intent_status === filterIntent);
+  const normAttendanceSearch = trNormalize(attendanceSearch);
+  const visibleRecords = normAttendanceSearch
+    ? intentFilteredRecords.filter((r) => {
+        const stopObj = r.stop_slug ? stops.find((s) => s.slug === r.stop_slug) : undefined;
+        const routeName = r.assigned_shuttle_route_id
+          ? shuttleRoutes.find((sr) => sr.id === r.assigned_shuttle_route_id)?.name || ''
+          : '';
+        return trNormalize(
+          `${r.worker_name} ${r.worker_phone || ''} ${r.stop_name || ''} ${
+            stopObj?.district || ''
+          } ${routeName}`,
+        ).includes(normAttendanceSearch);
+      })
+    : intentFilteredRecords;
 
   // Aylık Muhasebe & Dönem Kilidi hesaplamaları
   const rangeShifts = shifts.filter(
@@ -923,27 +945,84 @@ export function HrShiftsPage() {
           </Card>
 
           <Card>
-            <div className="mb-4 flex flex-wrap gap-2">
-              {[
-                { k: 'all', l: `Tümü (${shiftRecords.length})` },
-                { k: 'coming', l: 'Geliyorum Diyenler' },
-                { k: 'waitlist', l: 'Yedek Liste' },
-                { k: 'late_cancelled', l: 'Geç İptaller' },
-                { k: 'not_coming', l: 'Gelmeyenler' },
-              ].map((f) => (
-                <button
-                  key={f.k}
+            <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { k: 'all', l: `Tümü (${shiftRecords.length})` },
+                  { k: 'coming', l: 'Geliyorum Diyenler' },
+                  { k: 'waitlist', l: 'Yedek Liste' },
+                  { k: 'late_cancelled', l: 'Geç İptaller' },
+                  { k: 'not_coming', l: 'Gelmeyenler' },
+                ].map((f) => (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setFilterIntent(f.k)}
+                    className={`min-h-[40px] rounded-lg border px-3 text-xs font-semibold ${
+                      filterIntent === f.k
+                        ? 'border-slate-800 bg-slate-800 text-white'
+                        : 'border-gray-300 bg-white text-gray-700'
+                    }`}
+                  >
+                    {f.l}
+                  </button>
+                ))}
+              </div>
+              {canManageConfig && activeShift.status !== 'locked' && pendingComingCount > 0 ? (
+                <Button
                   type="button"
-                  onClick={() => setFilterIntent(f.k)}
-                  className={`min-h-[40px] rounded-lg border px-3 text-xs font-semibold ${
-                    filterIntent === f.k
-                      ? 'border-slate-800 bg-slate-800 text-white'
-                      : 'border-gray-300 bg-white text-gray-700'
-                  }`}
+                  variant="success"
+                  disabled={busyAction !== null}
+                  onClick={async () => {
+                    if (busyAction) return;
+                    setBusyAction('bulk-approve');
+                    try {
+                      const count = await bulkApproveComingAttendance(
+                        activeShift.id,
+                        activeShiftHours > 0 ? activeShiftHours : null,
+                        activeShift.daily_wage_tl,
+                      );
+                      toast.success(
+                        `${count} çalışan toplu olarak Geldi onaylandı ve puantaja işlendi.`,
+                      );
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : 'Toplu onay tamamlanamadı.',
+                      );
+                    } finally {
+                      setBusyAction(null);
+                    }
+                  }}
                 >
-                  {f.l}
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {busyAction === 'bulk-approve'
+                      ? 'Onaylanıyor...'
+                      : `Bekleyen 'Geliyorum'ları Toplu Geldi Onayla (${pendingComingCount})`}
+                  </span>
+                </Button>
+              ) : null}
+            </div>
+
+            <div className="relative mb-4">
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                value={attendanceSearch}
+                onChange={(e) => setAttendanceSearch(e.target.value)}
+                placeholder="Çalışan adı, telefon, durak veya araç ara..."
+                className="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white pl-9 pr-9 text-sm text-gray-900 focus:border-slate-700 focus:outline-none"
+              />
+              {attendanceSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setAttendanceSearch('')}
+                  aria-label="Aramayı temizle"
+                  className="absolute right-3 top-3 cursor-pointer text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-4 w-4" />
                 </button>
-              ))}
+              ) : null}
             </div>
 
             <div className="overflow-x-auto">
@@ -1083,6 +1162,18 @@ export function HrShiftsPage() {
                       </tr>
                     );
                   })}
+                  {visibleRecords.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={canManageSensitive ? 6 : 5}
+                        className="py-6 text-center text-sm text-gray-500"
+                      >
+                        {attendanceSearch.trim()
+                          ? 'Aramanızla eşleşen çalışan bulunamadı.'
+                          : 'Bu filtrede kayıt bulunmuyor.'}
+                      </td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>

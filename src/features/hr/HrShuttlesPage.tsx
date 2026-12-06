@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   BookmarkPlus,
   Bus,
@@ -10,7 +12,10 @@ import {
   Copy,
   Download,
   Edit3,
+  ExternalLink,
+  Loader2,
   MapPin,
+  Navigation,
   Plus,
   Search,
   Send,
@@ -24,9 +29,19 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
 import { getShiftTimePhase } from '@/lib/bankUtils';
+import { geocodeStopWithGooglePlaces, isGooglePlacesConfigured } from '@/lib/placesApi';
+import {
+  buildGoogleMapsRouteLegs,
+  extractCoordsFromMapsUrl,
+  hasExactStopCoords,
+  insertStopAtBestPosition,
+  optimizeShuttleRoute,
+  reverseAndRetimeShuttleRoute,
+} from '@/lib/routeOptimizer';
 import {
   buildShuttlePassengers,
   exportShuttleExcel,
@@ -34,6 +49,10 @@ import {
 } from '@/lib/exportUtils';
 import { compareStopsByDistrict, searchMasterStops } from '@/lib/turkishSearch';
 import type { MasterStop, ShiftShuttleTrip, ShuttleRoute, TripStopItem } from '@/types/database';
+
+const RouteMapModal = lazy(() =>
+  import('@/components/ui/RouteMapModal').then((m) => ({ default: m.RouteMapModal })),
+);
 
 function toLocalDateIso(date: Date): string {
   const year = date.getFullYear();
@@ -109,6 +128,10 @@ export function HrShuttlesPage() {
 
   const todayIso = toLocalDateIso(new Date());
   const tomorrowIso = shiftIsoDate(todayIso, 1);
+  const factoryHasCoords = Boolean(
+    (activeFactory?.lat != null && activeFactory?.lng != null) ||
+      extractCoordsFromMapsUrl(activeFactory?.maps_url),
+  );
 
   const [tab, setTab] = useState<'trips' | 'fleet' | 'stops'>('trips');
   const [selectedShiftId, setSelectedShiftId] = useState<string>('');
@@ -116,6 +139,19 @@ export function HrShuttlesPage() {
   const [tripDirection, setTripDirection] = useState<'arrival' | 'departure'>('arrival');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [earlyArrivalMin, setEarlyArrivalMin] = useState<number>(15);
+  const [startStopByTrip, setStartStopByTrip] = useState<Record<string, string>>({});
+  const [routeMetricsByTrip, setRouteMetricsByTrip] = useState<
+    Record<
+      string,
+      {
+        totalMinutes: number;
+        totalKm: number;
+        targetArrivalTime: string | null;
+        source: 'osrm' | 'estimated';
+      }
+    >
+  >({});
 
   // Yeni / düzenle araç modalı
   const [vehicleOpen, setVehicleOpen] = useState(false);
@@ -152,8 +188,15 @@ export function HrShuttlesPage() {
   const [stopDistrictInput, setStopDistrictInput] = useState('Gebze');
   const [stopAddressInput, setStopAddressInput] = useState('');
   const [stopMapsInput, setStopMapsInput] = useState('');
+  const [stopLatInput, setStopLatInput] = useState<number | null>(null);
+  const [stopLngInput, setStopLngInput] = useState<number | null>(null);
+  const [mapModalTrip, setMapModalTrip] = useState<ShiftShuttleTrip | null>(null);
   const [stopAliasesInput, setStopAliasesInput] = useState('');
   const [stopAmbiguousInput, setStopAmbiguousInput] = useState(false);
+  const [backfillProgress, setBackfillProgress] = useState<{ done: number; total: number } | null>(
+    null,
+  );
+  const missingCoordStops = stops.filter((s) => !hasExactStopCoords(s));
 
   const availableDistricts = Array.from(
     new Set(
@@ -222,6 +265,7 @@ export function HrShuttlesPage() {
       : rec.assigned_shuttle_route_id;
 
   const tripRouteIds = new Set(activeShiftTrips.map((t) => t.route_id));
+  const availableRoutesForTrip = shuttleRoutes.filter((r) => !tripRouteIds.has(r.id));
   const unassignedComing = comingRecords.filter((r) => {
     const rid = getAssignedRouteId(r);
     return !rid || !tripRouteIds.has(rid);
@@ -472,21 +516,24 @@ export function HrShuttlesPage() {
           ? { departure_shuttle_route_id: routeId || null }
           : { assigned_shuttle_route_id: routeId || null },
       );
-      // Yeni atanan yolcunun durağı seferin durak listesinde yoksa ekle
+      // Yeni atanan yolcunun durağı seferin durak listesinde yoksa en uygun araya yerleştir
       if (routeId && trip) {
         const rec = comingRecords.find((r) => r.id === recordId);
         if (rec?.stop_slug && !trip.stops.some((st) => st.stop_slug === rec.stop_slug)) {
           const stopObj = stops.find((s) => s.slug === rec.stop_slug);
-          const nextStops: TripStopItem[] = [
-            ...trip.stops,
-            {
+          const { stops: nextStops } = insertStopAtBestPosition({
+            existingStops: trip.stops,
+            newStop: {
               stop_slug: rec.stop_slug,
               master_stop_id: stopObj?.id || null,
               stop_name: rec.stop_name || stopObj?.canonical_name || rec.stop_slug,
               stop_order: trip.stops.length + 1,
               pickup_time: null,
             },
-          ];
+            masterStops: stops,
+            factory: activeFactory,
+            direction: trip.trip_direction || 'arrival',
+          });
           await updateShiftTrip(trip.id, { stops: nextStops });
         }
       }
@@ -499,7 +546,7 @@ export function HrShuttlesPage() {
   async function handleSyncTripStops(trip: ShiftShuttleTrip) {
     const tripPassengers = comingRecords.filter((r) => getAssignedRouteId(r) === trip.route_id);
     const existingBySlug = new Map(trip.stops.map((st) => [st.stop_slug, st]));
-    const nextStops: TripStopItem[] = [...trip.stops];
+    let nextStops: TripStopItem[] = [...trip.stops];
 
     const missing = tripPassengers
       .filter((p) => p.stop_slug && !existingBySlug.has(p.stop_slug))
@@ -508,21 +555,28 @@ export function HrShuttlesPage() {
       .sort(compareStopsByDistrict);
 
     const addedSlugs = new Set<string>();
+    const dir = trip.trip_direction || 'arrival';
     for (const st of missing) {
       if (addedSlugs.has(st.slug)) continue;
       addedSlugs.add(st.slug);
-      nextStops.push({
-        stop_slug: st.slug,
-        master_stop_id: st.id || null,
-        stop_name: st.canonical_name,
-        stop_order: nextStops.length + 1,
-        pickup_time: null,
-      });
+      nextStops = insertStopAtBestPosition({
+        existingStops: nextStops,
+        newStop: {
+          stop_slug: st.slug,
+          master_stop_id: st.id || null,
+          stop_name: st.canonical_name,
+          stop_order: nextStops.length + 1,
+          pickup_time: null,
+        },
+        masterStops: stops,
+        factory: activeFactory,
+        direction: dir,
+      }).stops;
     }
 
     const reindexed = nextStops.map((s, i) => ({ ...s, stop_order: i + 1 }));
     await updateShiftTrip(trip.id, { stops: reindexed });
-    toast.success('Bu araçtaki yolcuların durakları listeye eklendi.');
+    toast.success('Bu araçtaki yolcuların durakları mevcut sırayı bozmadan araya eklendi.');
   }
 
   async function handleMoveStop(trip: ShiftShuttleTrip, idx: number, dir: -1 | 1) {
@@ -611,6 +665,75 @@ export function HrShuttlesPage() {
     window.setTimeout(() => setCopiedId(null), 2000);
   }
 
+  async function handleBackfillStopCoords() {
+    if (busyAction || missingCoordStops.length === 0) return;
+    if (!isGooglePlacesConfigured()) {
+      toast.error('Google Places API anahtarı bulunamadı.');
+      return;
+    }
+
+    const targets = [...missingCoordStops];
+    setBusyAction('backfill-coords');
+    setBackfillProgress({ done: 0, total: targets.length });
+
+    let updatedCount = 0;
+    let resolvedAmbiguousCount = 0;
+
+    try {
+      for (let i = 0; i < targets.length; i += 3) {
+        const batch = targets.slice(i, i + 3);
+        const hits = await Promise.all(
+          batch.map(async (stop) => ({
+            stop,
+            hit: await geocodeStopWithGooglePlaces(stop),
+          })),
+        );
+
+        for (const { stop, hit } of hits) {
+          if (!hit) continue;
+          const nextAmbiguous = hit.shouldResolveAmbiguous ? false : stop.is_ambiguous;
+          await upsertMasterStop({
+            id: stop.id,
+            canonical_name: stop.canonical_name,
+            district: stop.district,
+            address: stop.address || hit.address || '',
+            maps_url: hit.mapsUrl,
+            lat: hit.lat,
+            lng: hit.lng,
+            aliases: stop.aliases,
+            is_ambiguous: nextAmbiguous,
+          });
+          updatedCount += 1;
+          if (stop.is_ambiguous && !nextAmbiguous) {
+            resolvedAmbiguousCount += 1;
+          }
+        }
+
+        setBackfillProgress({
+          done: Math.min(i + batch.length, targets.length),
+          total: targets.length,
+        });
+      }
+
+      if (updatedCount === 0) {
+        toast.warning('Google Maps üzerinden eşleşen yeni koordinat bulunamadı.');
+      } else {
+        toast.success(
+          `${updatedCount} durağın gerçek koordinatı güncellendi${
+            resolvedAmbiguousCount > 0
+              ? `, ${resolvedAmbiguousCount} belirsiz durak netleştirildi`
+              : ''
+          }.`,
+        );
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Koordinatlar tamamlanamadı.');
+    } finally {
+      setBackfillProgress(null);
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -645,12 +768,29 @@ export function HrShuttlesPage() {
         ) : null}
       </div>
 
+      {!factoryHasCoords && activeFactory ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+          <span>
+            <strong>{activeFactory.name}</strong> konumu henüz tanımlı değil; rota optimizasyonu ve
+            harita varsayılan Gebze merkezini kullanıyor.
+          </span>
+          {canManageConfig ? (
+            <Link
+              to="/hr/settings"
+              className="inline-flex min-h-9 items-center rounded-lg border border-amber-400 bg-white px-3 font-semibold text-amber-950 hover:bg-amber-100"
+            >
+              Ayarlar&apos;dan Fabrika Konumunu Ayarla
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Sekmeler */}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setTab('trips')}
-          className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${
+          className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${
             tab === 'trips'
               ? 'border-slate-800 bg-slate-800 text-white'
               : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -661,7 +801,7 @@ export function HrShuttlesPage() {
         <button
           type="button"
           onClick={() => setTab('fleet')}
-          className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${
+          className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${
             tab === 'fleet'
               ? 'border-slate-800 bg-slate-800 text-white'
               : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -672,7 +812,7 @@ export function HrShuttlesPage() {
         <button
           type="button"
           onClick={() => setTab('stops')}
-          className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${
+          className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${
             tab === 'stops'
               ? 'border-slate-800 bg-slate-800 text-white'
               : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -762,7 +902,7 @@ export function HrShuttlesPage() {
                     <button
                       type="button"
                       onClick={() => setTripDirection('arrival')}
-                      className={`min-h-[40px] cursor-pointer rounded-lg border px-3.5 text-sm font-semibold ${
+                      className={`min-h-10 cursor-pointer rounded-lg border px-3.5 text-sm font-semibold ${
                         tripDirection === 'arrival'
                           ? 'border-slate-800 bg-slate-800 text-white'
                           : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -780,7 +920,7 @@ export function HrShuttlesPage() {
                           );
                         }
                       }}
-                      className={`min-h-[40px] cursor-pointer rounded-lg border px-3.5 text-sm font-semibold ${
+                      className={`min-h-10 cursor-pointer rounded-lg border px-3.5 text-sm font-semibold ${
                         tripDirection === 'departure'
                           ? 'border-slate-800 bg-slate-800 text-white'
                           : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -813,7 +953,7 @@ export function HrShuttlesPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedShiftId(todayFirstShift.id)}
-                        className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                        className={`min-h-10 cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
                           activeShift?.shift_date === todayIso
                             ? 'border-slate-800 bg-slate-800 text-white'
                             : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -827,7 +967,7 @@ export function HrShuttlesPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedShiftId(tomorrowFirstShift.id)}
-                        className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                        className={`min-h-10 cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
                           activeShift?.shift_date === tomorrowIso
                             ? 'border-slate-800 bg-slate-800 text-white'
                             : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
@@ -844,7 +984,7 @@ export function HrShuttlesPage() {
                     <select
                       value={activeShift?.id || ''}
                       onChange={(e) => setSelectedShiftId(e.target.value)}
-                      className="min-h-[42px] max-w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900"
+                      className="min-h-10.5 max-w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900"
                     >
                       {upcomingShifts.length > 0 && !showPastShifts ? (
                         upcomingShifts.map((s) => (
@@ -890,7 +1030,7 @@ export function HrShuttlesPage() {
                           }
                           setShowPastShifts((prev) => !prev);
                         }}
-                        className="min-h-[38px] cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                        className="min-h-9.5 cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
                       >
                         {showPastShifts ? 'Geçmişi Gizle' : `Geçmiş (${pastShifts.length})`}
                       </button>
@@ -964,7 +1104,7 @@ export function HrShuttlesPage() {
                     <Badge tone="warning">Sefer Ataması Bekliyor</Badge>
                   </div>
 
-                  <div className="max-h-[240px] divide-y divide-gray-200 overflow-y-auto pr-2">
+                  <div className="max-h-60 divide-y divide-gray-200 overflow-y-auto pr-2">
                     {unassignedComing.map((rec) => {
                       const stopDistrict =
                         stops.find((s) => s.slug === rec.stop_slug)?.district || '';
@@ -992,7 +1132,7 @@ export function HrShuttlesPage() {
                                 const trip = activeShiftTrips.find((t) => t.route_id === rId);
                                 handleAssignPassenger(rec.id, rId, trip);
                               }}
-                              className="min-h-[38px] rounded-lg border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-900"
+                              className="min-h-9.5 rounded-lg border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-900"
                             >
                               <option value="">Araca Ata...</option>
                               {activeShiftTrips.map((tr) => {
@@ -1150,6 +1290,13 @@ export function HrShuttlesPage() {
                       exportRoute,
                       passengersForExport,
                     );
+                    const tripMetrics = routeMetricsByTrip[trip.id];
+                    const googleMapsLegs = buildGoogleMapsRouteLegs({
+                      stops: trip.stops,
+                      masterStops: stops,
+                      factory: activeFactory,
+                      direction: trip.trip_direction || 'arrival',
+                    });
 
                     return (
                       <Card key={trip.id}>
@@ -1168,6 +1315,14 @@ export function HrShuttlesPage() {
                               <Badge tone={trip.status === 'published' ? 'success' : 'warning'}>
                                 {trip.status === 'published' ? 'Yayınlandı' : 'Taslak'}
                               </Badge>
+                              {tripMetrics ? (
+                                <Badge tone="neutral">
+                                  ~{tripMetrics.totalMinutes} dk • {tripMetrics.totalKm} km
+                                  {tripMetrics.targetArrivalTime
+                                    ? ` • ${tripMetrics.targetArrivalTime} varış`
+                                    : ''}
+                                </Badge>
+                              ) : null}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600">
                               <span>Şoför: {route.driver_name || 'Belirtilmedi'}</span>
@@ -1263,7 +1418,7 @@ export function HrShuttlesPage() {
                               onChange={(e) =>
                                 updateShiftTrip(trip.id, { departure_time: e.target.value || null })
                               }
-                              className="min-h-[36px] rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
+                              className="min-h-9 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
                             />
                             <label className="ml-1 text-xs font-semibold text-gray-700">
                               Durak Aralığı (dk):
@@ -1278,12 +1433,12 @@ export function HrShuttlesPage() {
                                   interval_minutes: Math.max(1, Number(e.target.value) || 5),
                                 })
                               }
-                              className="min-h-[36px] w-16 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
+                              className="min-h-9 w-16 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
                             />
                             <Button
                               type="button"
                               variant="secondary"
-                              className="min-h-[36px] px-3 py-1 text-xs"
+                              className="min-h-9 px-3 py-1 text-xs"
                               onClick={() =>
                                 handleFillTimes(
                                   trip,
@@ -1294,16 +1449,172 @@ export function HrShuttlesPage() {
                             >
                               Saatleri Doldur
                             </Button>
+                            {tripDirection === 'arrival' ? (
+                              <div className="flex items-center gap-1.5">
+                                <label className="text-xs font-semibold text-gray-700">
+                                  Erken Varış (dk):
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={60}
+                                  value={earlyArrivalMin}
+                                  onChange={(e) =>
+                                    setEarlyArrivalMin(
+                                      Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                                    )
+                                  }
+                                  className="min-h-9 w-14 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
+                                />
+                              </div>
+                            ) : null}
                           </div>
 
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="min-h-[36px] px-3 py-1 text-xs"
-                            onClick={() => handleSyncTripStops(trip)}
-                          >
-                            Yolcu Duraklarını Güncelle
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {trip.stops.length > 1 ? (
+                              <select
+                                value={startStopByTrip[trip.id] || ''}
+                                onChange={(e) =>
+                                  setStartStopByTrip((prev) => ({
+                                    ...prev,
+                                    [trip.id]: e.target.value,
+                                  }))
+                                }
+                                title="Başlangıç Durağını Seç"
+                                className="min-h-9 max-w-[190px] rounded border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-800"
+                              >
+                                <option value="">Başlangıç: Otomatik</option>
+                                {trip.stops.map((st) => (
+                                  <option key={st.stop_slug} value={st.stop_slug}>
+                                    İlk: {st.stop_name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                            <Button
+                              type="button"
+                              variant="primary"
+                              className="min-h-9 px-3 py-1 text-xs"
+                              disabled={busyAction !== null || trip.stops.length === 0}
+                              onClick={async () => {
+                                if (busyAction || !activeShift) return;
+                                setBusyAction(`optimize-${trip.id}`);
+                                try {
+                                  const res = await optimizeShuttleRoute({
+                                    stops: trip.stops,
+                                    masterStops: stops,
+                                    factory: activeFactory,
+                                    direction: trip.trip_direction || 'arrival',
+                                    shiftStartTime:
+                                      activeShift.actual_start_time ||
+                                      activeShift.planned_start_time,
+                                    shiftEndTime:
+                                      activeShift.actual_end_time ||
+                                      activeShift.planned_end_time,
+                                    earlyArrivalMinutes: earlyArrivalMin,
+                                    fallbackDepartureTime: trip.departure_time,
+                                    startStopSlug: startStopByTrip[trip.id] || null,
+                                  });
+                                  await updateShiftTrip(trip.id, {
+                                    stops: res.stops,
+                                    departure_time: res.departureTime,
+                                  });
+                                  setRouteMetricsByTrip((prev) => ({
+                                    ...prev,
+                                    [trip.id]: {
+                                      totalMinutes: res.totalMinutes,
+                                      totalKm: res.totalKm,
+                                      targetArrivalTime: res.targetArrivalTime,
+                                      source: res.source,
+                                    },
+                                  }));
+                                  toast.success(
+                                    `${route.name} optimize edildi (~${res.totalMinutes} dk, ${res.totalKm} km, ${
+                                      res.source === 'osrm' ? 'gerçek yol verisi' : 'tahmini rota'
+                                    }).`,
+                                  );
+                                } catch (err) {
+                                  toast.error(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Rota optimize edilemedi.',
+                                  );
+                                } finally {
+                                  setBusyAction(null);
+                                }
+                              }}
+                            >
+                              <Navigation className="h-3.5 w-3.5" />
+                              <span>
+                                {busyAction === `optimize-${trip.id}`
+                                  ? 'Optimize Ediliyor...'
+                                  : 'Rotayı Optimize Et'}
+                              </span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="min-h-9 px-3 py-1 text-xs"
+                              disabled={busyAction !== null || trip.stops.length < 2}
+                              onClick={async () => {
+                                if (busyAction || !activeShift) return;
+                                setBusyAction(`reverse-${trip.id}`);
+                                try {
+                                  const res = await reverseAndRetimeShuttleRoute({
+                                    stops: trip.stops,
+                                    masterStops: stops,
+                                    factory: activeFactory,
+                                    direction: trip.trip_direction || 'arrival',
+                                    shiftStartTime:
+                                      activeShift.actual_start_time ||
+                                      activeShift.planned_start_time,
+                                    shiftEndTime:
+                                      activeShift.actual_end_time ||
+                                      activeShift.planned_end_time,
+                                    earlyArrivalMinutes: earlyArrivalMin,
+                                    fallbackDepartureTime: trip.departure_time,
+                                  });
+                                  await updateShiftTrip(trip.id, {
+                                    stops: res.stops,
+                                    departure_time: res.departureTime,
+                                  });
+                                  setRouteMetricsByTrip((prev) => ({
+                                    ...prev,
+                                    [trip.id]: {
+                                      totalMinutes: res.totalMinutes,
+                                      totalKm: res.totalKm,
+                                      targetArrivalTime: res.targetArrivalTime,
+                                      source: res.source,
+                                    },
+                                  }));
+                                  toast.success(`${route.name} rotası ters çevrildi ve saatler güncellendi.`);
+                                } catch (err) {
+                                  toast.error(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Rota ters çevrilemedi.',
+                                  );
+                                } finally {
+                                  setBusyAction(null);
+                                }
+                              }}
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                              <span>
+                                {busyAction === `reverse-${trip.id}`
+                                  ? 'Çevriliyor...'
+                                  : 'Yönü Ters Çevir'}
+                              </span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="min-h-9 px-3 py-1 text-xs"
+                              onClick={() => handleSyncTripStops(trip)}
+                            >
+                              Yolcu Duraklarını Güncelle
+                            </Button>
+                          </div>
                         </div>
 
                         {/* Duraklar & Yolcular */}
@@ -1318,7 +1629,7 @@ export function HrShuttlesPage() {
                                 Güncelle&quot;ye basın.
                               </p>
                             ) : (
-                              <div className="max-h-[260px] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
+                              <div className="max-h-65 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
                                 {trip.stops.map((st, idx) => {
                                   const stopCount = tripPassengers.filter(
                                     (p) => p.stop_slug === st.stop_slug,
@@ -1344,7 +1655,7 @@ export function HrShuttlesPage() {
                                           onChange={(e) =>
                                             handleStopTimeChange(trip, st.stop_slug, e.target.value)
                                           }
-                                          className="min-h-[32px] rounded border border-gray-300 bg-white px-1.5 text-xs font-semibold"
+                                          className="min-h-8 rounded border border-gray-300 bg-white px-1.5 text-xs font-semibold"
                                         />
                                         <button
                                           type="button"
@@ -1391,7 +1702,7 @@ export function HrShuttlesPage() {
                                 Bu araca henüz yolcu atanmadı.
                               </p>
                             ) : (
-                              <div className="max-h-[260px] divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
+                              <div className="max-h-65 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
                                 {tripPassengers.map((p) => (
                                   <div
                                     key={p.id}
@@ -1410,7 +1721,7 @@ export function HrShuttlesPage() {
                                         );
                                         handleAssignPassenger(p.id, nextRId, targetTrip);
                                       }}
-                                      className="min-h-[34px] rounded border border-gray-300 bg-white px-2 text-xs"
+                                      className="min-h-8.5 rounded border border-gray-300 bg-white px-2 text-xs"
                                     >
                                       <option value="">Havuzda (Atanmamış)</option>
                                       {activeShiftTrips.map((tr) => {
@@ -1464,10 +1775,99 @@ export function HrShuttlesPage() {
                                 : 'WhatsApp Metni Kopyala'}
                             </span>
                           </Button>
+                          {trip.stops.length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setMapModalTrip(trip)}
+                            >
+                              <MapPin className="h-4 w-4 text-slate-700" />
+                              <span>Haritada Tüm Rotayı Gör ({trip.stops.length} Durak)</span>
+                            </Button>
+                          ) : null}
+                          {googleMapsLegs.map((leg) => (
+                            <a
+                              key={leg.label}
+                              href={leg.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
+                            >
+                              <Navigation className="h-4 w-4 text-emerald-700" />
+                              <span>{leg.label}</span>
+                              <ExternalLink className="h-3.5 w-3.5 text-gray-500" />
+                            </a>
+                          ))}
                         </div>
                       </Card>
                     );
                   })}
+
+                  {canEditActiveTrips && availableRoutesForTrip.length > 0 ? (
+                    <Card className="border-dashed border-slate-300 bg-slate-50/60">
+                      <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                          <h2 className="text-base font-bold text-gray-900">
+                            Sefere Eklenebilecek Diğer Araçlar ({availableRoutesForTrip.length})
+                          </h2>
+                          <p className="mt-0.5 text-xs text-gray-600">
+                            Havuzunuzdaki diğer araçlardan birini tek tıkla bu sefere ekleyin;
+                            ardından yolcuları otomatik dağıtıp saatleri yayınlayın.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            setTripRouteId(availableRoutesForTrip[0]?.id || '');
+                            setAddTripOpen(true);
+                          }}
+                        >
+                          <Plus className="h-4 w-4" />
+                          <span>Şablonla / Detaylı Ekle</span>
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                        {availableRoutesForTrip.map((rt) => (
+                          <div
+                            key={rt.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3.5 py-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Bus className="h-4 w-4 shrink-0 text-slate-700" />
+                                <span className="font-bold text-gray-900">{rt.name}</span>
+                                {rt.plate_number ? (
+                                  <Badge tone="neutral">{rt.plate_number}</Badge>
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 text-xs text-gray-500">
+                                {rt.capacity} kişi
+                                {rt.driver_name ? ` • Şoför: ${rt.driver_name}` : ''}
+                                {rt.service_districts && rt.service_districts.length > 0
+                                  ? ` • ${rt.service_districts.join(', ')}`
+                                  : ''}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={busyAction !== null}
+                              onClick={() => handleQuickAddVehicle(rt.id)}
+                            >
+                              <Plus className="h-4 w-4" />
+                              <span>
+                                {busyAction === `quick-add-${rt.id}`
+                                  ? 'Ekleniyor...'
+                                  : 'Bu Sefere Ekle'}
+                              </span>
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  ) : null}
                 </div>
               )}
             </>
@@ -1593,13 +1993,13 @@ export function HrShuttlesPage() {
                 value={stopQuery}
                 onChange={(e) => setStopQuery(e.target.value)}
                 placeholder="Durak ara (örn. aveme, gtü, cevzili, Shell...)"
-                className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
+                className="min-h-12 w-full rounded-lg border border-gray-300 bg-white pl-11 pr-4 text-base"
               />
             </div>
             <select
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
-              className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+              className="min-h-12 rounded-lg border border-gray-300 bg-white px-3 text-base"
             >
               {['Tümü', ...availableDistricts].map((d) => (
                 <option key={d} value={d}>
@@ -1619,6 +2019,25 @@ export function HrShuttlesPage() {
                 </span>
               </Button>
             ) : null}
+            {canManageConfig && isGooglePlacesConfigured() && missingCoordStops.length > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={() => void handleBackfillStopCoords()}
+              >
+                {busyAction === 'backfill-coords' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MapPin className="h-4 w-4" />
+                )}
+                <span>
+                  {backfillProgress
+                    ? `Tamamlanıyor (${backfillProgress.done}/${backfillProgress.total})...`
+                    : `Koordinatları Tamamla (${missingCoordStops.length})`}
+                </span>
+              </Button>
+            ) : null}
             {canManageConfig ? (
               <Button
                 type="button"
@@ -1629,6 +2048,8 @@ export function HrShuttlesPage() {
                   setStopDistrictInput('Gebze');
                   setStopAddressInput('');
                   setStopMapsInput('');
+                  setStopLatInput(null);
+                  setStopLngInput(null);
                   setStopAliasesInput('');
                   setStopAmbiguousInput(false);
                   setStopModalOpen(true);
@@ -1646,7 +2067,7 @@ export function HrShuttlesPage() {
             havuzda netleştirebilirsiniz.
           </p>
 
-          <div className="max-h-[460px] divide-y divide-gray-100 overflow-y-auto pr-2">
+          <div className="max-h-115 divide-y divide-gray-100 overflow-y-auto pr-2">
             {(onlyAmbiguousStops
               ? filteredStops.filter((s) => s.is_ambiguous)
               : filteredStops
@@ -1677,6 +2098,8 @@ export function HrShuttlesPage() {
                           setStopDistrictInput(stop.district || 'Gebze');
                           setStopAddressInput(stop.address || '');
                           setStopMapsInput(stop.maps_url || '');
+                          setStopLatInput(stop.lat ?? null);
+                          setStopLngInput(stop.lng ?? null);
                           setStopAliasesInput((stop.aliases || []).join(', '));
                           setStopAmbiguousInput(Boolean(stop.is_ambiguous));
                           setStopModalOpen(true);
@@ -1701,7 +2124,7 @@ export function HrShuttlesPage() {
                           toast.error(err instanceof Error ? err.message : 'Durak güncellenemedi.');
                         }
                       }}
-                      className={`min-h-[40px] shrink-0 rounded-lg border px-3.5 text-sm font-semibold ${
+                      className={`min-h-10 shrink-0 rounded-lg border px-3.5 text-sm font-semibold ${
                         enabled
                           ? 'border-green-700 bg-green-50 text-green-800'
                           : 'border-gray-300 bg-white text-gray-600'
@@ -1784,7 +2207,7 @@ export function HrShuttlesPage() {
                     key={d}
                     type="button"
                     onClick={() => toggleVehicleDistrict(d)}
-                    className={`min-h-[38px] rounded-lg border px-3 text-xs font-semibold ${
+                    className={`min-h-9.5 rounded-lg border px-3 text-xs font-semibold ${
                       selected
                         ? 'border-green-700 bg-green-50 text-green-800'
                         : 'border-gray-300 bg-white text-gray-700'
@@ -1820,7 +2243,7 @@ export function HrShuttlesPage() {
               value={tripRouteId}
               onChange={(e) => setTripRouteId(e.target.value)}
               required
-              className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+              className="min-h-12 rounded-lg border border-gray-300 bg-white px-3 text-base"
             >
               <option value="">Araç seçin...</option>
               {shuttleRoutes.map((r) => (
@@ -1839,7 +2262,7 @@ export function HrShuttlesPage() {
               <select
                 value={tripTemplateId}
                 onChange={(e) => setTripTemplateId(e.target.value)}
-                className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+                className="min-h-12 rounded-lg border border-gray-300 bg-white px-3 text-base"
               >
                 <option value="">Şablon kullanma (Yolcu duraklarından oluştur)</option>
                 {routeTemplates.map((t) => (
@@ -1885,7 +2308,7 @@ export function HrShuttlesPage() {
               value={copySourceShiftId}
               onChange={(e) => setCopySourceShiftId(e.target.value)}
               required
-              className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+              className="min-h-12 rounded-lg border border-gray-300 bg-white px-3 text-base"
             >
               {shiftsWithTrips.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1949,6 +2372,8 @@ export function HrShuttlesPage() {
                 district: stopDistrictInput,
                 address: stopAddressInput,
                 maps_url: stopMapsInput || null,
+                lat: stopLatInput,
+                lng: stopLngInput,
                 aliases: stopAliasesInput
                   .split(',')
                   .map((s) => s.trim())
@@ -1975,6 +2400,17 @@ export function HrShuttlesPage() {
             Buradan yapılan değişiklikler global durak havuzunu günceller; aynı
             durağı kullanan diğer İK firmaları ve çalışanlar da güncel adı/adresi görür.
           </div>
+          <PlaceSearchInput
+            label="Haritadan Yer / Cadde / İşletme Ara"
+            onSelectPlace={(place) => {
+              setStopNameInput(place.name);
+              setStopDistrictInput(place.district);
+              setStopAddressInput(place.address);
+              setStopMapsInput(place.mapsUrl);
+              setStopLatInput(place.lat);
+              setStopLngInput(place.lng);
+            }}
+          />
           <Input
             label="Durak Adı"
             placeholder="Örn. Kültür Merkezi (Çayırova Özgürlük Şb.)"
@@ -1987,7 +2423,7 @@ export function HrShuttlesPage() {
             <select
               value={stopDistrictInput}
               onChange={(e) => setStopDistrictInput(e.target.value)}
-              className="min-h-[48px] rounded-lg border border-gray-300 bg-white px-3 text-base"
+              className="min-h-12 rounded-lg border border-gray-300 bg-white px-3 text-base"
             >
               {['Gebze', 'Darıca', 'Çayırova', 'Dilovası', 'Tuzla', 'Pendik', 'İzmit', 'Belirsiz'].map(
                 (d) => (
@@ -2034,6 +2470,41 @@ export function HrShuttlesPage() {
           </Button>
         </form>
       </Modal>
+
+      {/* Modal: Sınırsız Rota Önizleme Haritası */}
+      {mapModalTrip ? (
+        <Suspense fallback={null}>
+          {(() => {
+            const modalRoute = shuttleRoutes.find((r) => r.id === mapModalTrip.route_id);
+            const modalDir = mapModalTrip.trip_direction || 'arrival';
+            const modalPassengers = comingRecords.filter(
+              (r) => getAssignedRouteId(r) === mapModalTrip.route_id,
+            );
+            return (
+              <RouteMapModal
+                open={Boolean(mapModalTrip)}
+                title={`${modalRoute?.name || 'Servis'} — Tüm Rota Haritası`}
+                onClose={() => setMapModalTrip(null)}
+                stops={mapModalTrip.stops.map((st) => ({
+                  stop_slug: st.stop_slug,
+                  stop_name: st.stop_name,
+                  pickup_time: st.pickup_time,
+                  passengerCount: modalPassengers.filter((p) => p.stop_slug === st.stop_slug).length,
+                }))}
+                masterStops={stops}
+                factory={activeFactory}
+                direction={modalDir}
+                legs={buildGoogleMapsRouteLegs({
+                  stops: mapModalTrip.stops,
+                  masterStops: stops,
+                  factory: activeFactory,
+                  direction: modalDir,
+                })}
+              />
+            );
+          })()}
+        </Suspense>
+      ) : null}
     </div>
   );
 }

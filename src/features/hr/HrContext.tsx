@@ -2,6 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { loadDemoDb, saveDemoDb, type DemoDatabase } from '@/lib/demoStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { calculateHourlyRate, computeCancelCutoffIso } from '@/lib/bankUtils';
+import {
+  extractCoordsFromMapsUrl,
+  haversineKm,
+  resolveStopCoords,
+} from '@/lib/routeOptimizer';
 import { compareStopsByDistrict } from '@/lib/turkishSearch';
 import {
   createEmptyDb,
@@ -141,6 +146,14 @@ interface HrContextValue {
   updateRequestedDocTypes: (docTypes: DocType[]) => Promise<void>;
   updatePreferredBank: (bankName: string | null) => Promise<void>;
   updatePaymentSchedule: (schedule: PaymentScheduleConfig | null) => Promise<void>;
+  updateFactoryLocation: (patch: {
+    district: string;
+    address: string;
+    gate_note: string;
+    maps_url: string;
+    lat: number | null;
+    lng: number | null;
+  }) => Promise<void>;
   markPaymentBatch: (payload: {
     period_start: string;
     period_end: string;
@@ -288,6 +301,8 @@ interface HrContextValue {
     district: string;
     address: string;
     maps_url: string | null;
+    lat?: number | null;
+    lng?: number | null;
     aliases: string[];
     is_ambiguous: boolean;
     enableForWorkspace?: boolean;
@@ -301,6 +316,11 @@ interface HrContextValue {
     entries: Array<{ workerId: string; stopSlug: string | null }>,
   ) => Promise<number>;
   copyComingWorkersToShift: (sourceShiftId: string, targetShiftId: string) => Promise<number>;
+  bulkApproveComingAttendance: (
+    shiftId: string,
+    workedHours: number | null,
+    dailyWageTl: number | null,
+  ) => Promise<number>;
 }
 
 interface RawHrMemberRow {
@@ -1074,6 +1094,70 @@ export function HrProvider({ children }: { children: ReactNode }) {
       ...prev,
       hrOrgs: prev.hrOrgs.map((o) =>
         o.id === hrOrg.id ? { ...o, preferred_bank: cleanBank } : o,
+      ),
+    }));
+  }
+
+  async function updateFactoryLocation(patch: {
+    district: string;
+    address: string;
+    gate_note: string;
+    maps_url: string;
+    lat: number | null;
+    lng: number | null;
+  }) {
+    if (!activeWorkspaceId || !activeFactory) {
+      throw new Error('Aktif fabrika çalışma alanı bulunamadı.');
+    }
+    if (!canManageConfig) {
+      throw new Error('Fabrika konumunu güncelleme yetkiniz yok.');
+    }
+
+    const cleanDistrict = patch.district.trim() || activeFactory.district || 'Gebze';
+    const cleanAddress = patch.address.trim() || null;
+    const cleanGateNote = patch.gate_note.trim() || null;
+    const cleanMapsUrl = patch.maps_url.trim() || null;
+    const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
+    const resolvedLat = patch.lat ?? extracted?.lat ?? null;
+    const resolvedLng = patch.lng ?? extracted?.lng ?? null;
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('hr_update_factory_location', {
+        p_workspace_id: activeWorkspaceId,
+        p_district: cleanDistrict,
+        p_address: cleanAddress,
+        p_gate_note: cleanGateNote,
+        p_maps_url: cleanMapsUrl,
+        p_lat: resolvedLat,
+        p_lng: resolvedLng,
+      });
+      if (error) throw new Error(error.message);
+      const updated = data as Factory | null;
+      if (updated) {
+        setDb((prev) => ({
+          ...prev,
+          factories: prev.factories.map((f) =>
+            f.id === updated.id ? { ...f, ...updated } : f,
+          ),
+        }));
+      }
+      return;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      factories: prev.factories.map((f) =>
+        f.id === activeFactory.id
+          ? {
+              ...f,
+              district: cleanDistrict,
+              address: cleanAddress,
+              gate_note: cleanGateNote,
+              maps_url: cleanMapsUrl,
+              lat: resolvedLat,
+              lng: resolvedLng,
+            }
+          : f,
       ),
     }));
   }
@@ -1897,10 +1981,42 @@ export function HrProvider({ children }: { children: ReactNode }) {
       }
 
       if (!chosenRouteId) {
-        chosenRouteId = activeRouteIds.find((rid) => {
-          const r = routeById.get(rid);
-          return (!r?.service_districts || r.service_districts.length === 0) && hasRoom(rid);
-        });
+        const stopObj = workerStopSlug ? stopBySlug.get(workerStopSlug) : undefined;
+        const candidateRoutes = activeRouteIds.filter((rid) => hasRoom(rid));
+        const pool = candidateRoutes.length > 0 ? candidateRoutes : activeRouteIds;
+        if (stopObj && pool.length > 1) {
+          const workerPt = resolveStopCoords(stopObj);
+          let bestDist = Infinity;
+          for (const rid of pool) {
+            const route = routeById.get(rid);
+            const trip = activeTrips.find((t) => t.route_id === rid);
+            let routeDist = Infinity;
+            if (trip && trip.stops.length > 0) {
+              for (const ts of trip.stops) {
+                const ms = stopBySlug.get(ts.stop_slug);
+                if (!ms) continue;
+                const d = haversineKm(workerPt, resolveStopCoords(ms));
+                if (d < routeDist) routeDist = d;
+              }
+            } else if (route?.service_districts && route.service_districts.length > 0) {
+              const d = haversineKm(
+                workerPt,
+                resolveStopCoords({ district: route.service_districts[0], canonical_name: route.name }),
+              );
+              routeDist = d;
+            }
+            if (routeDist < bestDist) {
+              bestDist = routeDist;
+              chosenRouteId = rid;
+            }
+          }
+        }
+        if (!chosenRouteId) {
+          chosenRouteId = activeRouteIds.find((rid) => {
+            const r = routeById.get(rid);
+            return (!r?.service_districts || r.service_districts.length === 0) && hasRoom(rid);
+          });
+        }
       }
 
       if (!chosenRouteId) {
@@ -2445,6 +2561,12 @@ export function HrProvider({ children }: { children: ReactNode }) {
       >
     >,
   ) {
+    const nextPatch: Partial<HrWorkerMembership> = { ...patch };
+    const shouldDeactivate = patch.status === 'blacklisted' || patch.status === 'removed';
+    if (shouldDeactivate) {
+      nextPatch.is_currently_active = false;
+    }
+
     if (isSupabaseConfigured && supabase) {
       const dbPatch: Record<string, unknown> = {};
       if (patch.assigned_workspace_id !== undefined) {
@@ -2462,6 +2584,9 @@ export function HrProvider({ children }: { children: ReactNode }) {
       if (patch.status !== undefined) {
         dbPatch.status = patch.status;
       }
+      if (shouldDeactivate) {
+        dbPatch.is_currently_active = false;
+      }
       if (patch.docs_checklist !== undefined) {
         dbPatch.docs_checklist = patch.docs_checklist;
       }
@@ -2471,7 +2596,24 @@ export function HrProvider({ children }: { children: ReactNode }) {
         .update(dbPatch)
         .eq('id', membershipId);
       if (error) throw new Error(error.message);
-      await refreshRemote();
+
+      setDb((prev) => ({
+        ...prev,
+        memberships: prev.memberships.map((m) => {
+          if (m.id !== membershipId) return m;
+          const facName =
+            patch.assigned_workspace_id === undefined
+              ? m.assigned_factory_name
+              : patch.assigned_workspace_id
+                ? prev.factories.find(
+                    (f) =>
+                      f.id ===
+                      prev.links.find((l) => l.id === patch.assigned_workspace_id)?.factory_id,
+                  )?.name || m.assigned_factory_name
+                : null;
+          return { ...m, ...nextPatch, assigned_factory_name: facName };
+        }),
+      }));
       return;
     }
 
@@ -2479,12 +2621,17 @@ export function HrProvider({ children }: { children: ReactNode }) {
       ...prev,
       memberships: prev.memberships.map((m) => {
         if (m.id !== membershipId) return m;
-        const facName = patch.assigned_workspace_id
-          ? prev.factories.find(
-              (f) => f.id === prev.links.find((l) => l.id === patch.assigned_workspace_id)?.factory_id,
-            )?.name || m.assigned_factory_name
-          : m.assigned_factory_name;
-        return { ...m, ...patch, assigned_factory_name: facName };
+        const facName =
+          patch.assigned_workspace_id === undefined
+            ? m.assigned_factory_name
+            : patch.assigned_workspace_id
+              ? prev.factories.find(
+                  (f) =>
+                    f.id ===
+                    prev.links.find((l) => l.id === patch.assigned_workspace_id)?.factory_id,
+                )?.name || m.assigned_factory_name
+              : null;
+        return { ...m, ...nextPatch, assigned_factory_name: facName };
       }),
     }));
   }
@@ -2640,6 +2787,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
     district: string;
     address: string;
     maps_url: string | null;
+    lat?: number | null;
+    lng?: number | null;
     aliases: string[];
     is_ambiguous: boolean;
     enableForWorkspace?: boolean;
@@ -2649,6 +2798,9 @@ export function HrProvider({ children }: { children: ReactNode }) {
     const cleanDistrict = payload.district.trim() || 'Belirsiz';
     const cleanAddress = payload.address.trim();
     const cleanMaps = payload.maps_url?.trim() || null;
+    const extractedFromUrl = extractCoordsFromMapsUrl(cleanMaps);
+    const resolvedLat = payload.lat ?? extractedFromUrl?.lat ?? null;
+    const resolvedLng = payload.lng ?? extractedFromUrl?.lng ?? null;
     const cleanAliases = Array.from(
       new Set(
         [cleanName.toLowerCase(), ...payload.aliases.map((a) => a.trim().toLowerCase())].filter(
@@ -2667,6 +2819,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
         p_aliases: cleanAliases,
         p_is_ambiguous: payload.is_ambiguous,
         p_workspace_id: payload.enableForWorkspace && activeWorkspaceId ? activeWorkspaceId : null,
+        p_lat: resolvedLat,
+        p_lng: resolvedLng,
       });
       if (error) throw new Error(error.message);
       const saved = data as MasterStop | null;
@@ -3151,6 +3305,66 @@ export function HrProvider({ children }: { children: ReactNode }) {
     return uniqueSources.length;
   }
 
+  async function bulkApproveComingAttendance(
+    shiftId: string,
+    workedHours: number | null,
+    dailyWageTl: number | null,
+  ): Promise<number> {
+    if (!shiftId) return 0;
+    const targets = db.attendance.filter(
+      (a) =>
+        a.shift_instance_id === shiftId &&
+        a.intent_status === 'coming' &&
+        a.actual_status === 'pending',
+    );
+    if (targets.length === 0) return 0;
+    const targetIds = targets.map((t) => t.id);
+    const targetSet = new Set(targetIds);
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('attendance_records')
+        .update({
+          actual_status: 'present',
+          worked_hours: workedHours,
+          calculated_wage_tl: dailyWageTl,
+          updated_by: user?.id || null,
+        })
+        .in('id', targetIds);
+      if (error) throw new Error(error.message);
+
+      setDb((prev) => ({
+        ...prev,
+        attendance: prev.attendance.map((a) =>
+          targetSet.has(a.id)
+            ? {
+                ...a,
+                actual_status: 'present',
+                worked_hours: a.worked_hours ?? workedHours,
+                calculated_wage_tl: a.calculated_wage_tl ?? dailyWageTl,
+              }
+            : a,
+        ),
+      }));
+      return targets.length;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      attendance: prev.attendance.map((a) =>
+        targetSet.has(a.id)
+          ? {
+              ...a,
+              actual_status: 'present',
+              worked_hours: a.worked_hours ?? workedHours,
+              calculated_wage_tl: a.calculated_wage_tl ?? dailyWageTl,
+            }
+          : a,
+      ),
+    }));
+    return targets.length;
+  }
+
   return (
     <HrContext.Provider
       value={{
@@ -3183,6 +3397,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
         updateRequestedDocTypes,
         updatePreferredBank,
         updatePaymentSchedule,
+        updateFactoryLocation,
         markPaymentBatch,
         toggleSupportedStop,
         createShuttleRoute,
@@ -3214,6 +3429,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
         lockShiftsInRange,
         bulkMarkComingFromParser,
         copyComingWorkersToShift,
+        bulkApproveComingAttendance,
       }}
     >
       {children}

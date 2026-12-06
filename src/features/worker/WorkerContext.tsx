@@ -475,6 +475,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         departure_time: string | null;
         interval_minutes: number | null;
         published_at: string | null;
+        driver_delay_minutes?: number | null;
+        driver_delay_note?: string | null;
+        driver_delay_updated_at?: string | null;
       }>
     ).map((t) => ({
       id: t.id,
@@ -487,6 +490,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       departure_time: trimTimeNullable(t.departure_time),
       interval_minutes: t.interval_minutes ?? 5,
       published_at: t.published_at,
+      driver_delay_minutes: t.driver_delay_minutes ?? 0,
+      driver_delay_note: t.driver_delay_note ?? null,
+      driver_delay_updated_at: t.driver_delay_updated_at ?? null,
     }));
 
     setDb({

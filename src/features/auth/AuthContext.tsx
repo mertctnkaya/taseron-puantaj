@@ -204,6 +204,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const newId = `user-${Date.now()}`;
       const nowIso = new Date().toISOString();
+      const matchedDriverRoutes =
+        params.role === 'worker'
+          ? db.shuttleRoutes.filter(
+              (sr) =>
+                sr.is_active &&
+                sr.driver_phone &&
+                normalizeTrPhone(sr.driver_phone) === normalizedPhone,
+            )
+          : [];
+      const resolvedRole: SystemRole =
+        matchedDriverRoutes.length > 0 ? 'driver' : params.role;
+
       const newProfile: Profile & { password?: string } = {
         id: newId,
         first_name: cleanFirst || null,
@@ -213,7 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         phone_verified_at: nowIso,
         email: cleanEmail,
         tc_kimlik_no: null,
-        system_role: params.role,
+        system_role: resolvedRole,
         is_active: true,
         kvkk_accepted_at: nowIso,
         created_at: nowIso,
@@ -221,7 +233,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
       db.users.push(newProfile);
 
-      if (params.role === 'hr' && params.hrCompanyName?.trim()) {
+      if (resolvedRole === 'driver') {
+        db.shuttleRoutes = db.shuttleRoutes.map((sr) =>
+          sr.is_active &&
+          sr.driver_phone &&
+          normalizeTrPhone(sr.driver_phone) === normalizedPhone
+            ? { ...sr, driver_profile_id: newId }
+            : sr,
+        );
+      } else if (resolvedRole === 'hr' && params.hrCompanyName?.trim()) {
         const orgId = `hr-org-${Date.now()}`;
         const codePrefix = params.hrCompanyName
           .trim()
@@ -248,7 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
           ],
         });
-      } else if (params.role === 'worker') {
+      } else if (resolvedRole === 'worker') {
         db.workers.unshift({
           id: newId,
           full_name: newProfile.full_name,

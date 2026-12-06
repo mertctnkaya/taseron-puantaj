@@ -73,6 +73,8 @@ export interface Factory {
   district: string;
   address: string | null;
   maps_url: string | null;
+  lat?: number | null;
+  lng?: number | null;
   gate_note: string | null;
   default_cancel_cutoff_time: string;
   is_active: boolean;
@@ -146,6 +148,8 @@ export interface MasterStop {
   district: string;
   address: string | null;
   maps_url: string | null;
+  lat?: number | null;
+  lng?: number | null;
   aliases: string[];
   unique_worker_count: number;
   stop_type: StopType;
@@ -223,6 +227,9 @@ export interface ShiftShuttleTrip {
   departure_time: string | null;
   interval_minutes: number;
   published_at: string | null;
+  driver_delay_minutes?: number | null;
+  driver_delay_note?: string | null;
+  driver_delay_updated_at?: string | null;
 }
 
 export interface HrShiftTemplate {

@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Clock, Edit3, ExternalLink, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
+import { extractCoordsFromMapsUrl } from '@/lib/routeOptimizer';
+import type { Factory } from '@/types/database';
 
 export function FactoriesPage() {
-  const { factories, links, hrOrgs, addFactory, toggleFactoryActive } = useFounder();
+  const { factories, links, hrOrgs, addFactory, updateFactoryLocation, toggleFactoryActive } =
+    useFounder();
   const toast = useToast();
   const [open, setOpen] = useState(false);
 
@@ -18,11 +22,23 @@ export function FactoriesPage() {
   const [city, setCity] = useState('Kocaeli');
   const [district, setDistrict] = useState('Çayırova');
   const [address, setAddress] = useState('');
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
   const [gateNote, setGateNote] = useState('');
   const [cutoff, setCutoff] = useState('20:00');
   const [shifts, setShifts] = useState<Array<{ name: string; start_time: string; end_time: string }>>([
     { name: 'Gündüz Vardiyası', start_time: '10:00', end_time: '22:00' },
   ]);
+
+  const [editTarget, setEditTarget] = useState<Factory | null>(null);
+  const [editDistrict, setEditDistrict] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editGateNote, setEditGateNote] = useState('');
+  const [editMapsUrl, setEditMapsUrl] = useState('');
+  const [editLat, setEditLat] = useState<number | null>(null);
+  const [editLng, setEditLng] = useState<number | null>(null);
+  const [savingLoc, setSavingLoc] = useState(false);
 
   function generateCode(facName: string) {
     const clean = facName
@@ -31,6 +47,17 @@ export function FactoriesPage() {
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, 6);
     setCode(`FAB-${clean || 'YENI'}-${Math.floor(10 + Math.random() * 89)}`);
+  }
+
+  function openEditLocationModal(fac: Factory) {
+    const extracted = extractCoordsFromMapsUrl(fac.maps_url);
+    setEditTarget(fac);
+    setEditDistrict(fac.district || 'Gebze');
+    setEditAddress(fac.address || '');
+    setEditGateNote(fac.gate_note || '');
+    setEditMapsUrl(fac.maps_url || '');
+    setEditLat(fac.lat ?? extracted?.lat ?? null);
+    setEditLng(fac.lng ?? extracted?.lng ?? null);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -42,6 +69,9 @@ export function FactoriesPage() {
         city,
         district,
         address,
+        maps_url: mapsUrl.trim() || null,
+        lat,
+        lng,
         gate_note: gateNote,
         default_cancel_cutoff_time: cutoff,
         shifts,
@@ -51,9 +81,34 @@ export function FactoriesPage() {
       setName('');
       setCode('');
       setAddress('');
+      setMapsUrl('');
+      setLat(null);
+      setLng(null);
       setGateNote('');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Fabrika eklenemedi.');
+    }
+  }
+
+  async function handleSaveLocation(e: FormEvent) {
+    e.preventDefault();
+    if (!editTarget || savingLoc) return;
+    setSavingLoc(true);
+    try {
+      await updateFactoryLocation(editTarget.id, {
+        district: editDistrict,
+        address: editAddress,
+        gate_note: editGateNote,
+        maps_url: editMapsUrl,
+        lat: editLat,
+        lng: editLng,
+      });
+      toast.success(`${editTarget.name} konumu güncellendi.`);
+      setEditTarget(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Konum güncellenemedi.');
+    } finally {
+      setSavingLoc(false);
     }
   }
 
@@ -78,47 +133,76 @@ export function FactoriesPage() {
             .filter((l) => l.factory_id === fac.id && l.is_active)
             .map((l) => hrOrgs.find((o) => o.id === l.hr_org_id)?.name)
             .filter(Boolean);
+          const facCoords =
+            fac.lat != null && fac.lng != null
+              ? { lat: fac.lat, lng: fac.lng }
+              : extractCoordsFromMapsUrl(fac.maps_url);
 
           return (
             <Card key={fac.id}>
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-bold text-gray-900">{fac.name}</h2>
                     <Badge tone={fac.is_active ? 'success' : 'neutral'}>
                       {fac.is_active ? 'Aktif' : 'Pasif'}
                     </Badge>
+                    <Badge tone={facCoords ? 'success' : 'warning'}>
+                      {facCoords ? 'Konum kayıtlı' : 'Konum girilmedi'}
+                    </Badge>
                   </div>
                   <p className="mt-1 font-mono text-xs font-bold text-slate-700">
                     Fabrika Kodu: {fac.code}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={async () => {
-                    try {
-                      const nextActive = !fac.is_active;
-                      await toggleFactoryActive(fac.id);
-                      toast.success(
-                        nextActive ? 'Fabrika aktifleştirildi.' : 'Fabrika pasife alındı.',
-                      );
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message : 'Durum güncellenemedi.');
-                    }
-                  }}
-                >
-                  {fac.is_active ? 'Pasife Al' : 'Aktifleştir'}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => openEditLocationModal(fac)}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                    <span>Konumu Düzenle</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={async () => {
+                      try {
+                        const nextActive = !fac.is_active;
+                        await toggleFactoryActive(fac.id);
+                        toast.success(
+                          nextActive ? 'Fabrika aktifleştirildi.' : 'Fabrika pasife alındı.',
+                        );
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : 'Durum güncellenemedi.');
+                      }
+                    }}
+                  >
+                    {fac.is_active ? 'Pasife Al' : 'Aktifleştir'}
+                  </Button>
+                </div>
               </div>
 
               <div className="mt-3 space-y-1.5 text-sm text-gray-600">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <MapPin className="h-4 w-4 shrink-0 text-gray-400" />
                   <span>
                     {fac.district} / {fac.city}
                     {fac.address ? ` — ${fac.address}` : ''}
+                    {fac.gate_note ? ` (${fac.gate_note})` : ''}
                   </span>
+                  {fac.maps_url ? (
+                    <a
+                      href={fac.maps_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
+                    >
+                      <span>Haritada Aç</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 shrink-0 text-gray-400" />
@@ -180,6 +264,21 @@ export function FactoriesPage() {
               Kod Üret
             </Button>
           </div>
+          <PlaceSearchInput
+            label="Haritadan Fabrika / Giriş Kapısı Ara (Opsiyonel)"
+            placeholder="Örn. GOSB, TAYSAD, OPLOG Gebze, Tosb..."
+            onSelectPlace={(place) => {
+              if (!name.trim()) {
+                setName(place.name);
+                if (!code) generateCode(place.name);
+              }
+              setDistrict(place.district);
+              setAddress(place.address);
+              setMapsUrl(place.mapsUrl);
+              setLat(place.lat);
+              setLng(place.lng);
+            }}
+          />
           <div className="grid grid-cols-2 gap-3">
             <Input label="İl" value={city} onChange={(e) => setCity(e.target.value)} required />
             <Input
@@ -195,6 +294,25 @@ export function FactoriesPage() {
             value={address}
             onChange={(e) => setAddress(e.target.value)}
           />
+          <Input
+            label="Google Maps Linki (Opsiyonel)"
+            placeholder="https://maps.google.com/?q=40.8...,29.4..."
+            value={mapsUrl}
+            onChange={(e) => {
+              const val = e.target.value;
+              setMapsUrl(val);
+              const parsed = extractCoordsFromMapsUrl(val);
+              setLat(parsed?.lat ?? null);
+              setLng(parsed?.lng ?? null);
+            }}
+          />
+          {lat != null && lng != null ? (
+            <div className="flex items-center gap-2">
+              <Badge tone="success">
+                Koordinat hazır: {lat.toFixed(5)}, {lng.toFixed(5)}
+              </Badge>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Servis Giriş Kapısı Notu"
@@ -278,6 +396,80 @@ export function FactoriesPage() {
 
           <Button type="submit" fullWidth>
             Fabrikayı Kaydet
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editTarget)}
+        title={editTarget ? `Fabrika Konumu — ${editTarget.name}` : 'Fabrika Konumu'}
+        onClose={() => setEditTarget(null)}
+      >
+        <form onSubmit={handleSaveLocation} className="space-y-4">
+          <PlaceSearchInput
+            label="Haritadan Fabrika / Giriş Kapısı Ara"
+            placeholder="Örn. TAYSAD, GOSB, fabrika adı veya cadde..."
+            biasCenter={editLat != null && editLng != null ? { lat: editLat, lng: editLng } : null}
+            onSelectPlace={(place) => {
+              setEditDistrict(place.district);
+              setEditAddress(place.address);
+              setEditMapsUrl(place.mapsUrl);
+              setEditLat(place.lat);
+              setEditLng(place.lng);
+            }}
+          />
+          <Input
+            label="İlçe"
+            value={editDistrict}
+            onChange={(e) => setEditDistrict(e.target.value)}
+            required
+          />
+          <Input
+            label="Açık Adres"
+            value={editAddress}
+            onChange={(e) => setEditAddress(e.target.value)}
+            placeholder="OSB, cadde, no..."
+          />
+          <Input
+            label="Servis Giriş Kapısı Notu"
+            value={editGateNote}
+            onChange={(e) => setEditGateNote(e.target.value)}
+            placeholder="Örn. B Kapısı / Personel Girişi"
+          />
+          <Input
+            label="Google Maps Linki"
+            value={editMapsUrl}
+            onChange={(e) => {
+              const val = e.target.value;
+              setEditMapsUrl(val);
+              const parsed = extractCoordsFromMapsUrl(val);
+              setEditLat(parsed?.lat ?? null);
+              setEditLng(parsed?.lng ?? null);
+            }}
+            placeholder="https://maps.google.com/?q=40.8...,29.4..."
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {editLat != null && editLng != null ? (
+              <Badge tone="success">
+                Koordinat: {editLat.toFixed(5)}, {editLng.toFixed(5)}
+              </Badge>
+            ) : (
+              <Badge tone="warning">Koordinat yok (haritada ilçe merkezi varsayılır)</Badge>
+            )}
+            {editMapsUrl.trim() ? (
+              <a
+                href={editMapsUrl.trim()}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
+              >
+                <span>Haritada Test Et</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : null}
+          </div>
+          <Button type="submit" fullWidth disabled={savingLoc}>
+            {savingLoc ? 'Kaydediliyor...' : 'Konumu Kaydet'}
           </Button>
         </form>
       </Modal>

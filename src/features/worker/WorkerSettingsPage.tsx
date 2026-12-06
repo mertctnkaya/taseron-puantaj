@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useWorker } from '@/features/worker/WorkerContext';
 import { formatTrIbanDisplay, normalizeTrIban, TR_BANKS } from '@/lib/bankUtils';
@@ -771,6 +772,19 @@ export function WorkerSettingsPage() {
               Düzeltme önerilen durak: <strong>{correctionSourceName}</strong>
             </div>
           ) : null}
+          <PlaceSearchInput
+            label="Haritadan Yer / Cadde / Dükkan Ara (Opsiyonel)"
+            onSelectPlace={(place) => {
+              setCustomName(place.name);
+              setCustomDistrict(
+                ['Darıca', 'Gebze', 'Çayırova'].includes(place.district)
+                  ? place.district
+                  : 'Diğer',
+              );
+              setCustomDesc(place.address);
+              setCustomMapsUrl(place.mapsUrl);
+            }}
+          />
           <Input
             label="Durak / Doğru Şube veya Yer Adı"
             placeholder="Örn. Osmangazi Merkez Cami Önü"

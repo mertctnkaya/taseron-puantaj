@@ -1,6 +1,7 @@
 import { Bus, CheckCircle2, Clock, ExternalLink, MapPin, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { DriverDelayAlert } from '@/components/ui/DriverDelayAlert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useWorker } from '@/features/worker/WorkerContext';
@@ -198,6 +199,15 @@ export function WorkerShuttlePage() {
                 </div>
               </div>
 
+              <DriverDelayAlert
+                delayMinutes={activePublishedTrip.driver_delay_minutes}
+                note={activePublishedTrip.driver_delay_note}
+                updatedAt={activePublishedTrip.driver_delay_updated_at}
+                baseTime={
+                  publishedStopMeta?.pickup_time || activePublishedTrip.departure_time || null
+                }
+              />
+
               {/* Durak & Şoför Bilgisi */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
@@ -290,6 +300,22 @@ export function WorkerShuttlePage() {
                       ) : null}
                     </div>
                   </div>
+                  {(activeDepartureTrip.driver_delay_minutes ?? 0) > 0 ? (
+                    <div className="mt-3">
+                      <DriverDelayAlert
+                        delayMinutes={activeDepartureTrip.driver_delay_minutes}
+                        note={activeDepartureTrip.driver_delay_note}
+                        updatedAt={activeDepartureTrip.driver_delay_updated_at}
+                        baseTime={
+                          publishedDepartureStopMeta?.pickup_time ||
+                          activeDepartureTrip.departure_time ||
+                          activeTripShift?.actual_end_time ||
+                          activeTripShift?.planned_end_time ||
+                          null
+                        }
+                      />
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
