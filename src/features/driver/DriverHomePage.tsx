@@ -25,6 +25,7 @@ import { formatLocalPhone } from '@/lib/phoneUtils';
 import { buildGoogleMapsRouteLegs } from '@/lib/routeOptimizer';
 import { normalizeTrPhone } from '@/lib/smsOtp';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import type { BoardingStatus } from '@/types/database';
 
 const RouteMapModal = lazy(() =>
@@ -754,11 +755,11 @@ export function DriverHomePage() {
                                 <p className="mt-1 text-xs text-gray-600">{group.address}</p>
                               ) : null}
                             </div>
-                            {group.mapsUrl ? (
+                            {safeExternalUrl(group.mapsUrl) ? (
                               <a
-                                href={group.mapsUrl}
+                                href={safeExternalUrl(group.mapsUrl)!}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 text-xs font-bold text-gray-800 hover:bg-gray-50"
                               >
                                 <MapPin className="h-3.5 w-3.5" />

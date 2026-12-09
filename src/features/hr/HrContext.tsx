@@ -8,6 +8,7 @@ import {
   resolveStopCoords,
 } from '@/lib/routeOptimizer';
 import { compareStopsByDistrict } from '@/lib/turkishSearch';
+import { assertValidOptionalHttpUrl } from '@/lib/urlSafety';
 import {
   createEmptyDb,
   mapCorridors,
@@ -1116,7 +1117,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
     const cleanDistrict = patch.district.trim() || activeFactory.district || 'Gebze';
     const cleanAddress = patch.address.trim() || null;
     const cleanGateNote = patch.gate_note.trim() || null;
-    const cleanMapsUrl = patch.maps_url.trim() || null;
+    const cleanMapsUrl = assertValidOptionalHttpUrl(patch.maps_url);
     const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
     const resolvedLat = patch.lat ?? extracted?.lat ?? null;
     const resolvedLng = patch.lng ?? extracted?.lng ?? null;
@@ -2712,6 +2713,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
       maps_url: string | null;
     },
   ) {
+    const safeOverrideMapsUrl =
+      override?.maps_url !== undefined ? assertValidOptionalHttpUrl(override.maps_url) : null;
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase.rpc('hr_resolve_stop_request', {
         p_request_id: requestId,
@@ -2719,7 +2722,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
         p_proposed_name: override?.canonical_name ?? null,
         p_district: override?.district ?? null,
         p_address: override?.address ?? null,
-        p_maps_url: override?.maps_url ?? null,
+        p_maps_url: safeOverrideMapsUrl,
       });
       if (error) throw new Error(error.message);
       await refreshRemote();
@@ -2797,7 +2800,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
     if (!cleanName) throw new Error('Durak adı boş bırakılamaz.');
     const cleanDistrict = payload.district.trim() || 'Belirsiz';
     const cleanAddress = payload.address.trim();
-    const cleanMaps = payload.maps_url?.trim() || null;
+    const cleanMaps = assertValidOptionalHttpUrl(payload.maps_url);
     const extractedFromUrl = extractCoordsFromMapsUrl(cleanMaps);
     const resolvedLat = payload.lat ?? extractedFromUrl?.lat ?? null;
     const resolvedLng = payload.lng ?? extractedFromUrl?.lng ?? null;

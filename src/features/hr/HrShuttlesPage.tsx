@@ -139,7 +139,12 @@ export function HrShuttlesPage() {
   const [tripDirection, setTripDirection] = useState<'arrival' | 'departure'>('arrival');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [earlyArrivalMin, setEarlyArrivalMin] = useState<number>(15);
+  const [earlyArrivalInput, setEarlyArrivalInput] = useState<string>('15');
+  const earlyArrivalMin =
+    earlyArrivalInput.trim() === ''
+      ? 0
+      : Math.max(0, Math.min(120, Number(earlyArrivalInput) || 0));
+  const [intervalInputByTrip, setIntervalInputByTrip] = useState<Record<string, string>>({});
   const [startStopByTrip, setStartStopByTrip] = useState<Record<string, string>>({});
   const [routeMetricsByTrip, setRouteMetricsByTrip] = useState<
     Record<
@@ -1424,16 +1429,32 @@ export function HrShuttlesPage() {
                               Durak Aralığı (dk):
                             </label>
                             <input
-                              type="number"
-                              min={1}
-                              max={60}
-                              value={trip.interval_minutes}
-                              onChange={(e) =>
-                                updateShiftTrip(trip.id, {
-                                  interval_minutes: Math.max(1, Number(e.target.value) || 5),
-                                })
-                              }
-                              className="min-h-9 w-16 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
+                              type="text"
+                              inputMode="numeric"
+                              value={intervalInputByTrip[trip.id] ?? String(trip.interval_minutes)}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/\D/g, '').slice(0, 2);
+                                setIntervalInputByTrip((prev) => ({ ...prev, [trip.id]: raw }));
+                                if (raw !== '' && Number(raw) >= 1) {
+                                  const clamped = Math.max(1, Math.min(60, Number(raw)));
+                                  void updateShiftTrip(trip.id, { interval_minutes: clamped });
+                                }
+                              }}
+                              onBlur={() => {
+                                const raw = intervalInputByTrip[trip.id];
+                                if (raw === undefined) return;
+                                const committed = Math.max(1, Math.min(60, Number(raw) || 5));
+                                setIntervalInputByTrip((prev) => {
+                                  const next = { ...prev };
+                                  delete next[trip.id];
+                                  return next;
+                                });
+                                if (committed !== trip.interval_minutes) {
+                                  void updateShiftTrip(trip.id, { interval_minutes: committed });
+                                }
+                              }}
+                              className="min-h-9 w-14 rounded border border-gray-300 bg-white px-2 text-center text-xs font-semibold"
                             />
                             <Button
                               type="button"
@@ -1450,22 +1471,77 @@ export function HrShuttlesPage() {
                               Saatleri Doldur
                             </Button>
                             {tripDirection === 'arrival' ? (
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <label className="text-xs font-semibold text-gray-700">
                                   Erken Varış (dk):
                                 </label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={60}
-                                  value={earlyArrivalMin}
-                                  onChange={(e) =>
-                                    setEarlyArrivalMin(
-                                      Math.max(0, Math.min(60, Number(e.target.value) || 0)),
-                                    )
-                                  }
-                                  className="min-h-9 w-14 rounded border border-gray-300 bg-white px-2 text-xs font-semibold"
-                                />
+                                <div className="inline-flex items-center overflow-hidden rounded-lg border border-gray-300 bg-white">
+                                  <button
+                                    type="button"
+                                    aria-label="5 dakika azalt"
+                                    onClick={() =>
+                                      setEarlyArrivalInput(String(Math.max(0, earlyArrivalMin - 5)))
+                                    }
+                                    className="flex min-h-9 w-8 cursor-pointer items-center justify-center border-r border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-100"
+                                  >
+                                    −
+                                  </button>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={earlyArrivalInput}
+                                    onFocus={(e) => e.currentTarget.select()}
+                                    onChange={(e) => {
+                                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                                      setEarlyArrivalInput(digits);
+                                    }}
+                                    onBlur={() => {
+                                      const clamped =
+                                        earlyArrivalInput.trim() === ''
+                                          ? 0
+                                          : Math.max(0, Math.min(120, Number(earlyArrivalInput) || 0));
+                                      setEarlyArrivalInput(String(clamped));
+                                    }}
+                                    placeholder="0"
+                                    className="min-h-9 w-12 bg-white px-1 text-center text-xs font-bold text-gray-900 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label="5 dakika artır"
+                                    onClick={() =>
+                                      setEarlyArrivalInput(
+                                        String(Math.min(120, earlyArrivalMin + 5)),
+                                      )
+                                    }
+                                    className="flex min-h-9 w-8 cursor-pointer items-center justify-center border-l border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-100"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  {[10, 15, 20, 30].map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => setEarlyArrivalInput(String(preset))}
+                                      className={`min-h-8 cursor-pointer rounded-md border px-2 text-[11px] font-bold transition-colors ${
+                                        earlyArrivalMin === preset && earlyArrivalInput !== ''
+                                          ? 'border-slate-800 bg-slate-800 text-white'
+                                          : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
+                                      }`}
+                                    >
+                                      {preset}
+                                    </button>
+                                  ))}
+                                </div>
+                                <span className="text-[11px] font-semibold text-emerald-800">
+                                  →{' '}
+                                  {addMinutesToTime(
+                                    activeShift.actual_start_time || activeShift.planned_start_time,
+                                    -earlyArrivalMin,
+                                  )}{' '}
+                                  varış
+                                </span>
                               </div>
                             ) : null}
                           </div>

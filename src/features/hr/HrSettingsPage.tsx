@@ -26,6 +26,7 @@ import {
   parsePayoutDaysText,
 } from '@/lib/paymentScheduleUtils';
 import { extractCoordsFromMapsUrl } from '@/lib/routeOptimizer';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import type {
   DocType,
   HrRole,
@@ -406,11 +407,11 @@ export function HrSettingsPage() {
               disabled={!canManageConfig}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {facMapsUrl.trim() ? (
+              {safeExternalUrl(facMapsUrl) ? (
                 <a
-                  href={facMapsUrl.trim()}
+                  href={safeExternalUrl(facMapsUrl)!}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
                 >
                   <span>Haritada Aç</span>

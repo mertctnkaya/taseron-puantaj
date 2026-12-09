@@ -42,6 +42,25 @@ interface RouteMapModalProps {
   legs: GoogleMapsLeg[];
 }
 
+function createPopupContent(
+  lines: Array<{ text: string; bold?: boolean; italic?: boolean }>,
+): HTMLDivElement {
+  const wrapper = document.createElement('div');
+  lines.forEach((line, idx) => {
+    if (idx > 0) {
+      wrapper.appendChild(document.createElement('br'));
+    }
+    const el = line.bold
+      ? document.createElement('strong')
+      : line.italic
+        ? document.createElement('em')
+        : document.createElement('span');
+    el.textContent = line.text;
+    wrapper.appendChild(el);
+  });
+  return wrapper;
+}
+
 export function RouteMapModal({
   open,
   title,
@@ -141,10 +160,16 @@ export function RouteMapModal({
       });
       const marker = L.marker([st.coords.lat, st.coords.lng], { icon }).addTo(map);
       const timePart = st.pickup_time ? ` • ${st.pickup_time}` : '';
-      const countPart =
-        typeof st.passengerCount === 'number' ? `<br/>Yolcu: ${st.passengerCount}` : '';
-      const approxPart = st.isExact ? '' : '<br/><i>(~Tahmini konum)</i>';
-      marker.bindPopup(`<b>${st.order}. ${st.stop_name}</b>${timePart}${countPart}${approxPart}`);
+      const popupLines: Array<{ text: string; bold?: boolean; italic?: boolean }> = [
+        { text: `${st.order}. ${st.stop_name}${timePart}`, bold: true },
+      ];
+      if (typeof st.passengerCount === 'number') {
+        popupLines.push({ text: `Yolcu: ${st.passengerCount}` });
+      }
+      if (!st.isExact) {
+        popupLines.push({ text: '(~Tahmini konum)', italic: true });
+      }
+      marker.bindPopup(createPopupContent(popupLines));
       markersByKeyRef.current.set(st.key, marker);
     }
 
@@ -157,9 +182,13 @@ export function RouteMapModal({
     const facMarker = L.marker([curFactoryCoords.lat, curFactoryCoords.lng], { icon: facIcon }).addTo(
       map,
     );
-    facMarker.bindPopup(
-      `<b>${curFactory?.name || 'Fabrika'}</b>${curFactoryIsExact ? '' : '<br/><i>(~Tahmini konum)</i>'}`,
-    );
+    const facLines: Array<{ text: string; bold?: boolean; italic?: boolean }> = [
+      { text: curFactory?.name || 'Fabrika', bold: true },
+    ];
+    if (!curFactoryIsExact) {
+      facLines.push({ text: '(~Tahmini konum)', italic: true });
+    }
+    facMarker.bindPopup(createPopupContent(facLines));
     markersByKeyRef.current.set('factory', facMarker);
 
     setLoadingLine(true);

@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useWorker } from '@/features/worker/WorkerContext';
 import { getShiftTimePhase } from '@/lib/bankUtils';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import {
   findPaymentPeriodForDate,
   formatPaymentScheduleSummary,
@@ -222,11 +223,11 @@ export function WorkerShuttlePage() {
                       <p className="mt-1 text-sm text-gray-600">{myStop.address}</p>
                     ) : null}
                   </div>
-                  {myStop?.maps_url ? (
+                  {safeExternalUrl(myStop?.maps_url) ? (
                     <a
-                      href={myStop.maps_url}
+                      href={safeExternalUrl(myStop?.maps_url)!}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-gray-100 sm:w-fit"
                     >
                       <MapPin className="h-4 w-4" />
@@ -333,11 +334,11 @@ export function WorkerShuttlePage() {
                     <p className="mt-0.5 text-sm text-gray-600">{myStop.address}</p>
                   ) : null}
                 </div>
-                {myStop?.maps_url ? (
+                {safeExternalUrl(myStop?.maps_url) ? (
                   <a
-                    href={myStop.maps_url}
+                    href={safeExternalUrl(myStop?.maps_url)!}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-gray-100"
                   >
                     <MapPin className="h-4 w-4" />

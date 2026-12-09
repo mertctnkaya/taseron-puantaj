@@ -10,6 +10,7 @@ import {
   type DbCorridorTemplateStopRow,
 } from '@/lib/supabaseMappers';
 import { trNormalize } from '@/lib/turkishSearch';
+import { assertValidOptionalHttpUrl } from '@/lib/urlSafety';
 import type {
   CorridorTemplate,
   DocType,
@@ -326,7 +327,7 @@ export function FounderProvider({ children }: { children: ReactNode }) {
     shifts: Array<{ name: string; start_time: string; end_time: string }>;
   }) {
     const cleanCode = payload.code.trim().toUpperCase();
-    const cleanMapsUrl = payload.maps_url?.trim() || null;
+    const cleanMapsUrl = assertValidOptionalHttpUrl(payload.maps_url);
     const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
     const resolvedLat = payload.lat ?? extracted?.lat ?? null;
     const resolvedLng = payload.lng ?? extracted?.lng ?? null;
@@ -419,7 +420,7 @@ export function FounderProvider({ children }: { children: ReactNode }) {
       lng: number | null;
     },
   ) {
-    const cleanMapsUrl = patch.maps_url.trim() || null;
+    const cleanMapsUrl = assertValidOptionalHttpUrl(patch.maps_url);
     const extracted = extractCoordsFromMapsUrl(cleanMapsUrl);
     const resolvedLat = patch.lat ?? extracted?.lat ?? null;
     const resolvedLng = patch.lng ?? extracted?.lng ?? null;
@@ -662,9 +663,10 @@ export function FounderProvider({ children }: { children: ReactNode }) {
     if (norm && !aliases.includes(norm)) aliases.push(norm);
     const slug = `${norm.replace(/\s+/g, '_')}_${Date.now().toString().slice(-4)}`;
     const cleanName = payload.canonical_name.trim();
-    const cleanMapsUrl = payload.maps_url?.trim()
-      ? payload.maps_url.trim()
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' ' + payload.district)}`;
+    const customMapsUrl = assertValidOptionalHttpUrl(payload.maps_url);
+    const cleanMapsUrl =
+      customMapsUrl ||
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanName + ' ' + payload.district)}`;
 
     const newStop: MasterStop = {
       slug,
@@ -709,9 +711,10 @@ export function FounderProvider({ children }: { children: ReactNode }) {
     },
   ) {
     const existing = db.stops.find((s) => s.slug === slug);
-    const cleanMapsUrl = patch.maps_url?.trim()
-      ? patch.maps_url.trim()
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(patch.canonical_name + ' ' + patch.district)}`;
+    const customMapsUrl = assertValidOptionalHttpUrl(patch.maps_url);
+    const cleanMapsUrl =
+      customMapsUrl ||
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(patch.canonical_name + ' ' + patch.district)}`;
     const updatedFields = {
       canonical_name: patch.canonical_name,
       district: patch.district,

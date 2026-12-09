@@ -9,6 +9,7 @@ import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
 import { extractCoordsFromMapsUrl } from '@/lib/routeOptimizer';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import type { Factory } from '@/types/database';
 
 export function FactoriesPage() {
@@ -192,11 +193,11 @@ export function FactoriesPage() {
                     {fac.address ? ` — ${fac.address}` : ''}
                     {fac.gate_note ? ` (${fac.gate_note})` : ''}
                   </span>
-                  {fac.maps_url ? (
+                  {safeExternalUrl(fac.maps_url) ? (
                     <a
-                      href={fac.maps_url}
+                      href={safeExternalUrl(fac.maps_url)!}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
                     >
                       <span>Haritada Aç</span>
@@ -456,11 +457,11 @@ export function FactoriesPage() {
             ) : (
               <Badge tone="warning">Koordinat yok (haritada ilçe merkezi varsayılır)</Badge>
             )}
-            {editMapsUrl.trim() ? (
+            {safeExternalUrl(editMapsUrl) ? (
               <a
-                href={editMapsUrl.trim()}
+                href={safeExternalUrl(editMapsUrl)!}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline"
               >
                 <span>Haritada Test Et</span>

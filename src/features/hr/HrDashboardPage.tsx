@@ -8,6 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import type { StopRequest } from '@/types/database';
 
 export function HrDashboardPage() {
@@ -189,9 +190,9 @@ export function HrDashboardPage() {
                     Talep Eden: {req.worker_name}
                     {req.description ? ` — ${req.description}` : ''}
                   </div>
-                  {req.maps_url ? (
+                  {safeExternalUrl(req.maps_url) ? (
                     <a
-                      href={req.maps_url}
+                      href={safeExternalUrl(req.maps_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 underline hover:text-emerald-900 dark:text-emerald-400"
@@ -345,9 +346,9 @@ export function HrDashboardPage() {
                 {reviewReq.proposed_name} ({reviewReq.district})
                 {reviewReq.description ? ` — ${reviewReq.description}` : ''}
               </div>
-              {reviewReq.maps_url ? (
+              {safeExternalUrl(reviewReq.maps_url) ? (
                 <a
-                  href={reviewReq.maps_url}
+                  href={safeExternalUrl(reviewReq.maps_url)!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-1.5 inline-flex items-center gap-1 font-semibold text-emerald-700 underline dark:text-emerald-400"

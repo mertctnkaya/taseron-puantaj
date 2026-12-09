@@ -382,7 +382,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
-    localStorage.removeItem(DEMO_SESSION_KEY);
+    try {
+      localStorage.removeItem(DEMO_SESSION_KEY);
+      localStorage.removeItem('taseron_puantaj_worker_offline_v1');
+    } catch {
+      // ignore storage errors
+    }
     loadedUserIdRef.current = null;
     setUser(null);
   }

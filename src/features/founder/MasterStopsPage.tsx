@@ -9,6 +9,7 @@ import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
 import { useToast } from '@/components/ui/Toast';
 import { useFounder } from '@/features/founder/FounderContext';
 import { compareStopsByDistrict, searchMasterStops, trNormalize } from '@/lib/turkishSearch';
+import { safeExternalUrl } from '@/lib/urlSafety';
 import type { MasterStop } from '@/types/database';
 
 const BASE_EDIT_DISTRICTS = ['Darıca', 'Gebze', 'Çayırova', 'Tuzla / Şifa'];
@@ -262,11 +263,11 @@ export function MasterStopsPage() {
                   <Edit3 className="h-4 w-4" />
                   <span>Düzenle</span>
                 </button>
-                {stop.maps_url ? (
+                {safeExternalUrl(stop.maps_url) ? (
                   <a
-                    href={stop.maps_url}
+                    href={safeExternalUrl(stop.maps_url)!}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-gray-50"
                   >
                     <span>Harita</span>
@@ -432,11 +433,11 @@ export function MasterStopsPage() {
               value={mapsUrl}
               onChange={(e) => setMapsUrl(e.target.value)}
             />
-            {mapsUrl.trim().startsWith('http') ? (
+            {safeExternalUrl(mapsUrl) ? (
               <a
-                href={mapsUrl.trim()}
+                href={safeExternalUrl(mapsUrl)!}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:underline"
               >
                 <ExternalLink className="h-3.5 w-3.5" />

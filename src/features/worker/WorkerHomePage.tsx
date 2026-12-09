@@ -23,6 +23,7 @@ import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
 import { useWorker } from '@/features/worker/WorkerContext';
 import { getEffectiveCancelCutoffMs, getShiftTimePhase, toLocalDateIso } from '@/lib/bankUtils';
+import { safeExternalUrl } from '@/lib/urlSafety';
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
   const d = new Date(`${iso}T12:00:00`);
@@ -386,11 +387,11 @@ export function WorkerHomePage() {
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-2">
-              {myStop?.maps_url ? (
+              {safeExternalUrl(myStop?.maps_url) ? (
                 <a
-                  href={myStop.maps_url}
+                  href={safeExternalUrl(myStop?.maps_url)!}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-green-300 bg-white px-3.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                 >
                   <MapPin className="h-4 w-4 text-green-700" />

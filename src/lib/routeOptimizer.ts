@@ -417,7 +417,7 @@ function buildRouteTimetableForOrder(params: {
   let targetArrivalTime: string | null = null;
 
   if (direction === 'arrival') {
-    const safeEarly = Math.max(0, Math.min(60, earlyArrivalMinutes));
+    const safeEarly = Math.max(0, Math.min(120, earlyArrivalMinutes));
     targetArrivalTime = addMinutesHHMM(shiftStartTime || '08:30', -safeEarly);
     const times = Array<string>(orderedItems.length).fill(targetArrivalTime);
 

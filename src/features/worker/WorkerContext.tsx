@@ -8,6 +8,7 @@ import {
 } from '@/lib/documentUtils';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { createEmptyDb, trimTime, trimTimeNullable } from '@/lib/supabaseMappers';
+import { assertValidOptionalHttpUrl } from '@/lib/urlSafety';
 import { useAuth } from '@/features/auth/AuthContext';
 import type {
   ActualAttendanceStatus,
@@ -927,7 +928,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     mapsUrl?: string,
   ) {
     if (!workspaceId) throw new Error('Aktif fabrika bulunamadı.');
-    const cleanMapsUrl = mapsUrl?.trim() || null;
+    const cleanMapsUrl = assertValidOptionalHttpUrl(mapsUrl);
 
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase.from('stop_requests').insert({
