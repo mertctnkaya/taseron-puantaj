@@ -11,7 +11,7 @@ import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
 import { isTurnstileEnabled, TurnstileWidget } from '@/components/ui/TurnstileWidget';
 import { getRememberSession } from '@/lib/supabase';
-import { formatTrPhoneDisplay } from '@/lib/smsOtp';
+import { formatTrPhoneDisplay, isValidEmail, isValidTrPhone } from '@/lib/smsOtp';
 
 export function LoginPage() {
   const { signInWithPhone, signInWithEmail, signInAsDemoRole, isDemoMode } = useAuth();
@@ -30,6 +30,14 @@ export function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (mode === 'phone' && !isValidTrPhone(phone)) {
+      toast.error('Lütfen 05XX ile başlayan geçerli bir cep telefonu numarası girin.');
+      return;
+    }
+    if (mode === 'email' && !isValidEmail(email)) {
+      toast.error('Lütfen geçerli bir e-posta adresi girin.');
+      return;
+    }
     if (isTurnstileEnabled && !captchaToken) {
       toast.error('Lütfen güvenlik (robot) doğrulamasını tamamlayın.');
       return;

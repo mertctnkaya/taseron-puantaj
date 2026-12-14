@@ -2,7 +2,12 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { isSupabaseConfigured, setRememberSession, supabase } from '@/lib/supabase';
 import { loadDemoDb, saveDemoDb } from '@/lib/demoStore';
 import { deactivateCurrentPushToken } from '@/lib/pushNotifications';
-import { normalizeTrPhone } from '@/lib/smsOtp';
+import {
+  buildSyntheticPhoneEmail,
+  isValidEmail,
+  isValidTrPhone,
+  normalizeTrPhone,
+} from '@/lib/smsOtp';
 import type { Profile, SystemRole } from '@/types/database';
 
 interface SignInOptions {
@@ -21,11 +26,12 @@ interface AuthContextValue {
     lastName?: string;
     fullName: string;
     phone: string;
-    email: string;
+    email?: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
     captchaToken?: string;
   }) => Promise<void>;
+  refreshProfile: () => Promise<void>;
   signInAsDemoRole: (role: SystemRole) => void;
   signOut: () => Promise<void>;
 }
@@ -109,6 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signInWithEmail(email: string, password: string, options?: SignInOptions) {
     const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      throw new Error('Lütfen geçerli bir e-posta adresi girin.');
+    }
     if (options?.rememberMe !== undefined) {
       setRememberSession(options.rememberMe);
     }
@@ -155,6 +164,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signInWithPhone(phone: string, password: string, options?: SignInOptions) {
+    if (!isValidTrPhone(phone)) {
+      throw new Error('Lütfen geçerli bir Türkiye cep telefonu numarası girin (05XX...).');
+    }
     const normalizedPhone = normalizeTrPhone(phone);
     if (options?.rememberMe !== undefined) {
       setRememberSession(options.rememberMe);
@@ -174,22 +186,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      phone: normalizedPhone,
-      password,
-      options: options?.captchaToken ? { captchaToken: options.captchaToken } : undefined,
+    let userId: string | null = null;
+    const { data: fnData, error: fnError } = await supabase.functions.invoke('phone-login', {
+      body: {
+        phone: normalizedPhone,
+        password,
+        captchaToken: options?.captchaToken || undefined,
+      },
     });
-    if (error) {
-      if (error.message.toLowerCase().includes('captcha')) {
-        throw new Error('Güvenlik doğrulaması geçersiz. Lütfen tekrar doğrulayıp deneyin.');
+
+    if (fnError) {
+      const status = (fnError as { context?: { status?: number } }).context?.status;
+      const isFnMissing =
+        status === 404 || fnError.name === 'FunctionsFetchError';
+
+      if (!isFnMissing) {
+        let serverMsg = '';
+        try {
+          const errJson = (await (
+            fnError as { context?: { json?: () => Promise<{ error?: string }> } }
+          ).context?.json?.()) as { error?: string } | undefined;
+          serverMsg = errJson?.error || '';
+        } catch {
+          serverMsg = '';
+        }
+        throw new Error(serverMsg || 'Telefon numarası veya şifre hatalı.');
       }
-      throw new Error('Telefon numarası veya şifre hatalı.');
+
+      // phone-login Edge Function henüz deploy edilmemişse e-postasız hesaplar için yedek giriş
+      const fallbackEmail = buildSyntheticPhoneEmail(normalizedPhone);
+      const { data: fbData, error: fbError } = await supabase.auth.signInWithPassword({
+        email: fallbackEmail,
+        password,
+        options: options?.captchaToken ? { captchaToken: options.captchaToken } : undefined,
+      });
+      if (fbError || !fbData.user) {
+        if (fbError?.message.toLowerCase().includes('captcha')) {
+          throw new Error('Güvenlik doğrulaması geçersiz. Lütfen tekrar doğrulayıp deneyin.');
+        }
+        throw new Error(
+          'Telefonla giriş şu an için e-postasız hesaplarda çalışıyor; e-postanız varsa E-posta sekmesinden giriş yapın.',
+        );
+      }
+      userId = fbData.user.id;
+    } else {
+      const payload = (fnData || {}) as {
+        session?: { access_token?: string; refresh_token?: string };
+        error?: string;
+      };
+      if (payload.error || !payload.session?.access_token || !payload.session?.refresh_token) {
+        throw new Error(payload.error || 'Telefon numarası veya şifre hatalı.');
+      }
+      const { data: sessionRes, error: setSessErr } = await supabase.auth.setSession({
+        access_token: payload.session.access_token,
+        refresh_token: payload.session.refresh_token,
+      });
+      if (setSessErr || !sessionRes.user) {
+        throw new Error(setSessErr?.message || 'Oturum başlatılamadı.');
+      }
+      userId = sessionRes.user.id;
     }
-    if (data.user) {
+
+    if (userId) {
       const { data: profile, error: profileErr } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', data.user.id)
+        .eq('id', userId)
         .single();
       if (profileErr || !profile) {
         throw new Error(
@@ -201,18 +263,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function refreshProfile() {
+    if (!isSupabaseConfigured || !supabase) {
+      const db = loadDemoDb();
+      const activeId = localStorage.getItem(DEMO_SESSION_KEY);
+      const found = db.users.find((u) => u.id === activeId);
+      if (found) setUser({ ...found });
+      return;
+    }
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    if (!authUser) return;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .single();
+    if (profile) {
+      loadedUserIdRef.current = (profile as Profile).id;
+      setUser(profile as Profile);
+    }
+  }
+
   async function registerUser(params: {
     firstName?: string;
     lastName?: string;
     fullName: string;
     phone: string;
-    email: string;
+    email?: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
     captchaToken?: string;
   }) {
+    if (!isValidTrPhone(params.phone)) {
+      throw new Error('Lütfen geçerli bir Türkiye cep telefonu numarası girin (05XX...).');
+    }
     const normalizedPhone = normalizeTrPhone(params.phone);
-    const cleanEmail = params.email.trim().toLowerCase();
+    const cleanEmail = (params.email || '').trim().toLowerCase();
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      throw new Error('Lütfen geçerli bir e-posta adresi girin.');
+    }
+    const authEmail = cleanEmail || buildSyntheticPhoneEmail(normalizedPhone);
     const cleanFirst = params.firstName?.trim() || '';
     const cleanLast = params.lastName?.trim() || '';
     const cleanFull = [cleanFirst, cleanLast].filter(Boolean).join(' ') || params.fullName.trim();
@@ -236,7 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         full_name: cleanFull,
         phone: normalizedPhone,
         phone_verified_at: null,
-        email: cleanEmail,
+        email: cleanEmail || null,
         tc_kimlik_no: null,
         system_role: 'worker',
         is_active: true,
@@ -266,7 +358,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
+      email: authEmail,
       password: params.password,
       options: {
         ...(params.captchaToken ? { captchaToken: params.captchaToken } : {}),
@@ -347,6 +439,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithEmail,
         signInWithPhone,
         registerUser,
+        refreshProfile,
         signInAsDemoRole,
         signOut,
       }}

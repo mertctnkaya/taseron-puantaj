@@ -10,7 +10,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
 import { isTurnstileEnabled, TurnstileWidget } from '@/components/ui/TurnstileWidget';
-import { formatTrPhoneDisplay } from '@/lib/smsOtp';
+import { formatTrPhoneDisplay, isValidEmail, isValidTrPhone } from '@/lib/smsOtp';
 
 export function RegisterPage() {
   const { registerUser } = useAuth();
@@ -38,8 +38,12 @@ export function RegisterPage() {
       toast.error('Lütfen soyadınızı eksiksiz yazın.');
       return;
     }
-    if (phone.replace(/\D/g, '').length < 10) {
-      toast.error('Lütfen geçerli bir cep telefonu numarası girin (05XX...).');
+    if (!isValidTrPhone(phone)) {
+      toast.error('Lütfen 05XX ile başlayan geçerli bir cep telefonu numarası girin.');
+      return;
+    }
+    if (email.trim() && !isValidEmail(email)) {
+      toast.error('Lütfen geçerli bir e-posta adresi girin (veya boş bırakın).');
       return;
     }
     if (password.length < 8) {
@@ -124,13 +128,13 @@ export function RegisterPage() {
               />
 
               <Input
-                label="E-posta Adresi"
+                label="E-posta Adresi (Opsiyonel)"
                 type="email"
                 inputMode="email"
-                placeholder="ornek@mail.com"
+                placeholder="ornek@mail.com (isteğe bağlı)"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
+                hint="Şifre sıfırlama ve bildirimler için sonradan Ayarlar'dan da ekleyebilirsiniz."
               />
 
               <Input
