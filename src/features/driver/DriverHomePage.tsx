@@ -22,6 +22,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { toLocalDateIso } from '@/lib/bankUtils';
 import { loadDemoDb, saveDemoDb } from '@/lib/demoStore';
 import { formatLocalPhone } from '@/lib/phoneUtils';
+import { triggerPushEvent } from '@/lib/pushNotifications';
 import { buildGoogleMapsRouteLegs } from '@/lib/routeOptimizer';
 import { normalizeTrPhone } from '@/lib/smsOtp';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -361,6 +362,15 @@ export function DriverHomePage() {
       );
       setDelayMinutesInput(clamped > 0 ? String(clamped) : '');
       setDelayNoteInput(cleanNote || '');
+
+      if (isSupabaseConfigured && clamped > 0) {
+        void triggerPushEvent({
+          event: 'driver_delay',
+          trip_id: activeTrip.id,
+          delay_minutes: clamped,
+          note: cleanNote,
+        });
+      }
 
       toast.success(
         clamped > 0

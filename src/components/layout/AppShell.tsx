@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { PushPromptBanner } from '@/components/ui/PushNotificationCard';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useToast } from '@/components/ui/Toast';
+import { syncExistingPushToken } from '@/lib/pushNotifications';
 
 export interface NavItem {
   to: string;
@@ -32,6 +35,29 @@ export function AppShell({
   isDemoMode = false,
   children,
 }: AppShellProps) {
+  const toast = useToast();
+
+  useEffect(() => {
+    if (isDemoMode) return;
+    let cancelled = false;
+    let cleanup: () => void = () => {};
+
+    void syncExistingPushToken(({ title, body }) => {
+      toast.info(body ? `${title}: ${body}` : title);
+    }).then((unsub) => {
+      if (cancelled) {
+        unsub();
+      } else {
+        cleanup = unsub;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [isDemoMode, toast]);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#f3f4f6] text-gray-900 md:h-screen md:flex-row md:overflow-hidden">
       {/* Masaüstü Sol Menü */}
@@ -116,7 +142,10 @@ export function AppShell({
 
       {/* Ana İçerik */}
       <main className="flex-1 overflow-y-auto px-4 py-5 pb-24 md:px-8 md:py-6 md:pb-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          {!isDemoMode ? <PushPromptBanner /> : null}
+          {children}
+        </div>
       </main>
 
       {/* Mobil Alt Gezinme */}

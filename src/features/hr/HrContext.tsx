@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { loadDemoDb, saveDemoDb, type DemoDatabase } from '@/lib/demoStore';
+import { triggerPushEvent } from '@/lib/pushNotifications';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { calculateHourlyRate, computeCancelCutoffIso } from '@/lib/bankUtils';
 import {
@@ -144,6 +145,16 @@ interface HrContextValue {
   documents: WorkerDocument[];
   paymentBatches: HrPaymentBatch[];
   regenerateInviteCode: () => Promise<string>;
+  updateInviteSettings: (payload: {
+    inviteCode: string;
+    enabled: boolean;
+    expiresAt: string | null;
+    requireApproval: boolean;
+  }) => Promise<void>;
+  reviewWorkerMemberships: (
+    membershipIds: string[],
+    action: 'approve' | 'reject',
+  ) => Promise<number>;
   updateRequestedDocTypes: (docTypes: DocType[]) => Promise<void>;
   updatePreferredBank: (bankName: string | null) => Promise<void>;
   updatePaymentSchedule: (schedule: PaymentScheduleConfig | null) => Promise<void>;
@@ -1046,6 +1057,142 @@ export function HrProvider({ children }: { children: ReactNode }) {
       hrOrgs: prev.hrOrgs.map((o) => (o.id === hrOrg.id ? { ...o, invite_code: nextCode } : o)),
     }));
     return nextCode;
+  }
+
+  async function updateInviteSettings(payload: {
+    inviteCode: string;
+    enabled: boolean;
+    expiresAt: string | null;
+    requireApproval: boolean;
+  }) {
+    if (!hrOrg) return;
+    const cleanCode = payload.inviteCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (cleanCode.length < 4) {
+      throw new Error('Davet kodu en az 4 karakter (harf veya rakam) olmalıdır.');
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('hr_update_invite_settings', {
+        p_hr_org_id: hrOrg.id,
+        p_invite_code: cleanCode,
+        p_enabled: payload.enabled,
+        p_expires_at: payload.expiresAt,
+        p_require_approval: payload.requireApproval,
+      });
+      if (error) throw new Error(error.message);
+      const updated = data as HrOrganization | null;
+      setDb((prev) => ({
+        ...prev,
+        hrOrgs: prev.hrOrgs.map((o) =>
+          o.id === hrOrg.id
+            ? {
+                ...o,
+                invite_code: updated?.invite_code || cleanCode,
+                invite_code_enabled: updated?.invite_code_enabled ?? payload.enabled,
+                invite_code_expires_at: updated?.invite_code_expires_at ?? payload.expiresAt,
+                require_member_approval:
+                  updated?.require_member_approval ?? payload.requireApproval,
+              }
+            : o,
+        ),
+      }));
+      return;
+    }
+
+    commitDemo((prev) => ({
+      ...prev,
+      hrOrgs: prev.hrOrgs.map((o) =>
+        o.id === hrOrg.id
+          ? {
+              ...o,
+              invite_code: cleanCode,
+              invite_code_enabled: payload.enabled,
+              invite_code_expires_at: payload.expiresAt,
+              require_member_approval: payload.requireApproval,
+            }
+          : o,
+      ),
+    }));
+  }
+
+  async function reviewWorkerMemberships(
+    membershipIds: string[],
+    action: 'approve' | 'reject',
+  ): Promise<number> {
+    if (!hrOrg || membershipIds.length === 0) return 0;
+
+    const idSet = new Set(membershipIds);
+    const defaultWs = workspaces[0];
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('hr_review_worker_memberships', {
+        p_membership_ids: membershipIds,
+        p_action: action,
+      });
+      if (error) throw new Error(error.message);
+      setDb((prev) => ({
+        ...prev,
+        memberships: prev.memberships.map((m) => {
+          if (!idSet.has(m.id) || m.hr_org_id !== hrOrg.id) return m;
+          if (action === 'approve') {
+            return {
+              ...m,
+              status: 'active',
+              is_currently_active: true,
+              assigned_workspace_id: m.assigned_workspace_id || defaultWs?.id || null,
+              assigned_factory_name:
+                m.assigned_factory_name || defaultWs?.factory?.name || null,
+            };
+          }
+          return {
+            ...m,
+            status: 'removed',
+            is_currently_active: false,
+          };
+        }),
+      }));
+      void triggerPushEvent({
+        event: 'membership_reviewed',
+        membership_ids: membershipIds,
+        action,
+      });
+      return Number(data || 0);
+    }
+
+    let count = 0;
+    const approvedWorkerIds = new Set(
+      db.memberships
+        .filter((m) => idSet.has(m.id) && m.hr_org_id === hrOrg.id && m.status === 'pending_approval')
+        .map((m) => m.worker_id),
+    );
+    commitDemo((prev) => ({
+      ...prev,
+      memberships: prev.memberships.map((m) => {
+        if (action === 'approve' && approvedWorkerIds.has(m.worker_id) && !idSet.has(m.id)) {
+          return { ...m, is_currently_active: false };
+        }
+        if (!idSet.has(m.id) || m.hr_org_id !== hrOrg.id || m.status !== 'pending_approval') {
+          return m;
+        }
+        count += 1;
+        if (action === 'approve') {
+          return {
+            ...m,
+            status: 'active',
+            is_currently_active: true,
+            assigned_workspace_id: m.assigned_workspace_id || defaultWs?.id || null,
+            assigned_factory_name:
+              m.assigned_factory_name || defaultWs?.factory?.name || null,
+          };
+        }
+        return {
+          ...m,
+          status: 'removed',
+          is_currently_active: false,
+        };
+      }),
+    }));
+    return count;
   }
 
   async function updateRequestedDocTypes(docTypes: DocType[]) {
@@ -2453,6 +2600,10 @@ export function HrProvider({ children }: { children: ReactNode }) {
       if (error) throw new Error(error.message);
       const mappedShift = mapSingleShift(createdShift as RawShiftRow);
       setDb((prev) => ({ ...prev, shifts: [mappedShift, ...prev.shifts] }));
+      void triggerPushEvent({
+        event: 'shift_created',
+        shift_id: mappedShift.id,
+      });
       return;
     }
 
@@ -3397,6 +3548,8 @@ export function HrProvider({ children }: { children: ReactNode }) {
         documents: visibleDocuments,
         paymentBatches,
         regenerateInviteCode,
+        updateInviteSettings,
+        reviewWorkerMemberships,
         updateRequestedDocTypes,
         updatePreferredBank,
         updatePaymentSchedule,

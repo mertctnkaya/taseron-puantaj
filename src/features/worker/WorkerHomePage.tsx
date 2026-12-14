@@ -59,6 +59,7 @@ const ABSENCE_REASONS = ['Sağlık / Hastalık', 'Ailevi Sebep', 'Ulaşım Sorun
 export function WorkerHomePage() {
   const toast = useToast();
   const {
+    pendingMemberships,
     activeMembership,
     activeOrg,
     activeFactory,
@@ -101,9 +102,17 @@ export function WorkerHomePage() {
     if (busyAction) return;
     setBusyAction('join');
     try {
-      await joinByHrCode(inviteCode);
+      const result = await joinByHrCode(inviteCode);
       setInviteCode('');
-      toast.success('İK firmasına katıldınız.');
+      if (result.status === 'pending_approval') {
+        toast.info(
+          `${result.hrOrgName ? `${result.hrOrgName}: ` : ''}Başvurunuz İK onayına gönderildi.`,
+        );
+      } else {
+        toast.success(
+          `${result.hrOrgName ? `${result.hrOrgName} firmasına ` : 'İK firmasına '}katıldınız.`,
+        );
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Katılım başarısız.');
     } finally {
@@ -205,6 +214,30 @@ export function WorkerHomePage() {
   if (!activeMembership) {
     return (
       <div className="mx-auto max-w-md space-y-5 py-4">
+        {pendingMemberships.length > 0 ? (
+          <Card className="border-amber-200 bg-amber-50/70">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-base font-bold text-amber-950">İK Onayı Bekleniyor</h2>
+                <p className="text-sm text-amber-900">
+                  Katılım başvurunuz İK yöneticisine iletildi. Onaylandığında vardiyalarınız ve
+                  servis bilgileriniz bu ekranda otomatik olarak açılacaktır.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {pendingMemberships.map((pm) => (
+                    <Badge key={pm.id} tone="warning">
+                      {pm.hr_org_name || 'İK Firması'}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Card>
+        ) : null}
+
         <Card>
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white">

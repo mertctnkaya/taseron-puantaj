@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Building2,
   Check,
+  Download,
   FileUp,
   IdCard,
   Landmark,
@@ -10,6 +12,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -18,10 +21,14 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
+import { PushNotificationCard } from '@/components/ui/PushNotificationCard';
 import { useToast } from '@/components/ui/Toast';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useWorker } from '@/features/worker/WorkerContext';
-import { formatTrIbanDisplay, normalizeTrIban, TR_BANKS } from '@/lib/bankUtils';
+import { formatTrIbanDisplay, normalizeTrIban, toLocalDateIso, TR_BANKS } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS } from '@/lib/documentUtils';
+import { recordKvkkConsent } from '@/lib/kvkkAudit';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { searchMasterStops } from '@/lib/turkishSearch';
 import type { DocType, MasterStop } from '@/types/database';
 
@@ -69,6 +76,10 @@ function ToggleSwitch({
 
 export function WorkerSettingsPage() {
   const toast = useToast();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const {
     myMemberships,
     activeMembership,
@@ -246,9 +257,15 @@ export function WorkerSettingsPage() {
     if (busyAction) return;
     setBusyAction('join-hr');
     try {
-      await joinByHrCode(newHrCode);
+      const result = await joinByHrCode(newHrCode);
       setNewHrCode('');
-      toast.success('Yeni İK firmasına katıldınız ve aktif çalışma alanınız güncellendi.');
+      if (result.status === 'pending_approval') {
+        toast.info(
+          `${result.hrOrgName ? `${result.hrOrgName}: ` : ''}Başvurunuz İK onayına gönderildi.`,
+        );
+      } else {
+        toast.success('Yeni İK firmasına katıldınız ve aktif çalışma alanınız güncellendi.');
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Katılım başarısız.');
     } finally {
@@ -265,6 +282,8 @@ export function WorkerSettingsPage() {
           yönetin.
         </p>
       </div>
+
+      <PushNotificationCard />
 
       {/* 1. Durağım Ayarı */}
       {activeMembership ? (
@@ -582,6 +601,11 @@ export function WorkerSettingsPage() {
                 try {
                   const nextVal = !defaultShareSensitiveWithHr;
                   await updateDefaultShareSensitive(nextVal);
+                  recordKvkkConsent({
+                    consentType: 'default_sensitive_sharing',
+                    policyVersion: 'v1.0',
+                    accepted: nextVal,
+                  });
                   toast.success(
                     nextVal
                       ? 'Varsayılan olarak yeni İK firmalarıyla kimlik/IBAN/belge paylaşımı açıldı.'
@@ -617,6 +641,12 @@ export function WorkerSettingsPage() {
               try {
                 const nextValue = !currentValue;
                 await updateHrSharePrefs(m.id, { [field]: nextValue });
+                recordKvkkConsent({
+                  consentType: `hr_${field}`,
+                  policyVersion: 'v1.0',
+                  accepted: nextValue,
+                  metadata: { hr_org_id: m.hr_org_id },
+                });
                 toast.success(
                   nextValue
                     ? `${m.hr_org_name} ile ${labelText} paylaşımı açıldı.`
@@ -756,6 +786,158 @@ export function WorkerSettingsPage() {
           </Button>
         </form>
       </Card>
+
+      <Card>
+        <div className="mb-3 flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5 text-slate-700" />
+          <h2 className="text-lg font-bold text-gray-900">KVKK Veri Haklarım (Madde 11)</h2>
+        </div>
+        <p className="mb-4 text-sm text-gray-600">
+          6698 sayılı KVKK uyarınca sistemde kayıtlı tüm kişisel verilerinizi, rıza geçmişinizi ve
+          puantaj özetinizi JSON dosyası olarak indirebilir veya hesabınızı anonimleştirerek kalıcı
+          olarak silebilirsiniz.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busyAction !== null}
+            onClick={async () => {
+              if (busyAction) return;
+              setBusyAction('kvkk-export');
+              try {
+                let payload: unknown;
+                if (isSupabaseConfigured && supabase) {
+                  const { data, error } = await supabase.rpc('worker_export_my_kvkk_data');
+                  if (error) throw new Error(error.message);
+                  payload = data;
+                } else {
+                  payload = {
+                    exported_at: new Date().toISOString(),
+                    profile: {
+                      id: user?.id,
+                      full_name: user?.full_name,
+                      phone: user?.phone,
+                      email: user?.email,
+                      tc_kimlik_no: myTcKimlikNo || null,
+                      bank_name: myBankName || null,
+                      iban: myIban || null,
+                    },
+                    memberships: myMemberships,
+                    documents: myDocuments.map((d) => ({
+                      id: d.id,
+                      doc_type: d.doc_type,
+                      file_name: d.file_name,
+                      uploaded_at: d.uploaded_at,
+                    })),
+                  };
+                }
+                const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                  type: 'application/json;charset=utf-8',
+                });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `kvkk-verilerim-${toLocalDateIso(new Date())}.json`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+                toast.success('Kişisel verileriniz JSON dosyası olarak indirildi.');
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Veri dışa aktarılamadı.');
+              } finally {
+                setBusyAction(null);
+              }
+            }}
+          >
+            <Download className="h-4 w-4" />
+            <span>{busyAction === 'kvkk-export' ? 'Hazırlanıyor...' : 'Verilerimi İndir (JSON)'}</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="danger"
+            disabled={busyAction !== null}
+            onClick={() => {
+              setDeleteConfirmText('');
+              setDeleteModalOpen(true);
+            }}
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Hesabımı ve Verilerimi Sil</span>
+          </Button>
+        </div>
+      </Card>
+
+      <Modal
+        open={deleteModalOpen}
+        title="Hesabı Sil ve Kişisel Verileri Anonimleştir"
+        onClose={() => {
+          if (busyAction === 'kvkk-delete') return;
+          setDeleteModalOpen(false);
+        }}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busyAction) return;
+            if (deleteConfirmText.trim().toUpperCase() !== 'HESABIMI SIL') {
+              toast.error('Onay için kutuya tam olarak HESABIMI SIL yazın.');
+              return;
+            }
+            setBusyAction('kvkk-delete');
+            try {
+              if (isSupabaseConfigured && supabase) {
+                if (myDocuments.length > 0) {
+                  await supabase.storage
+                    .from('worker-documents')
+                    .remove(myDocuments.map((d) => d.storage_path));
+                }
+                const { error } = await supabase.rpc('worker_anonymize_my_account', {
+                  p_confirm_text: deleteConfirmText,
+                });
+                if (error) throw new Error(error.message);
+              }
+              setDeleteModalOpen(false);
+              await signOut();
+              toast.success('Kişisel verileriniz anonimleştirildi ve oturumunuz kapatıldı.');
+              navigate('/login', { replace: true });
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Hesap silme işlemi tamamlanamadı.');
+            } finally {
+              setBusyAction(null);
+            }
+          }}
+          className="space-y-4"
+        >
+          <p className="text-sm text-gray-700">
+            Bu işlem sonucunda ad-soyad, telefon, e-posta, T.C. Kimlik, IBAN ve yüklenen tüm
+            belgeleriniz kalıcı olarak silinir / anonimleştirilir ve tüm aktif İK bağlantılarınız
+            sonlandırılır. İşlem geri alınamaz.
+          </p>
+          <Input
+            label="Onay için HESABIMI SIL yazın"
+            placeholder="HESABIMI SIL"
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busyAction === 'kvkk-delete'}
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              Vazgeç
+            </Button>
+            <Button type="submit" variant="danger" disabled={busyAction === 'kvkk-delete'}>
+              {busyAction === 'kvkk-delete' ? 'Siliniyor...' : 'Kalıcı Olarak Sil'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={customOpen}

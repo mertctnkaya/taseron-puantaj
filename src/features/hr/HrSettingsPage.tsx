@@ -7,6 +7,8 @@ import {
   MapPin,
   Plus,
   RefreshCw,
+  ShieldCheck,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -16,10 +18,16 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
+import { PushNotificationCard } from '@/components/ui/PushNotificationCard';
 import { useToast } from '@/components/ui/Toast';
 import { useHr } from '@/features/hr/HrContext';
 import { toLocalDateIso, TR_BANKS } from '@/lib/bankUtils';
 import { DOC_TYPE_LABELS } from '@/lib/documentUtils';
+import {
+  fetchOrgKvkkAuditLogs,
+  runKvkkRetentionCleanup,
+  type KvkkAuditLogRow,
+} from '@/lib/kvkkAudit';
 import {
   formatPaymentScheduleSummary,
   generatePaymentPeriods,
@@ -51,6 +59,7 @@ export function HrSettingsPage() {
     isOrgOwner,
     canManageConfig,
     regenerateInviteCode,
+    updateInviteSettings,
     updateRequestedDocTypes,
     updatePreferredBank,
     updatePaymentSchedule,
@@ -64,6 +73,12 @@ export function HrSettingsPage() {
   const [memberEmail, setMemberEmail] = useState('');
   const [memberPhone, setMemberPhone] = useState('');
   const [memberRole, setMemberRole] = useState<HrRole>('hr_manager');
+  const [inviteCodeInput, setInviteCodeInput] = useState(hrOrg?.invite_code || '');
+  const [inviteEnabled, setInviteEnabled] = useState(hrOrg?.invite_code_enabled ?? true);
+  const [inviteRequireApproval, setInviteRequireApproval] = useState(
+    hrOrg?.require_member_approval ?? false,
+  );
+  const [inviteExpiryPreset, setInviteExpiryPreset] = useState<'keep' | 'never' | '24h' | '7d' | '30d'>('keep');
   const [preferredBank, setPreferredBank] = useState(hrOrg?.preferred_bank || '');
   const [facDistrict, setFacDistrict] = useState(activeFactory?.district || 'Gebze');
   const [facAddress, setFacAddress] = useState(activeFactory?.address || '');
@@ -92,11 +107,19 @@ export function HrSettingsPage() {
   const [payCutoffLag, setPayCutoffLag] = useState<string>(
     String(hrOrg?.payment_schedule?.cutoff_lag_days ?? 0),
   );
+  const [auditLogs, setAuditLogs] = useState<KvkkAuditLogRow[]>([]);
+  const [auditLoaded, setAuditLoaded] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   useEffect(() => {
     setPreferredBank(hrOrg?.preferred_bank || '');
   }, [hrOrg?.preferred_bank]);
+
+  useEffect(() => {
+    setInviteCodeInput(hrOrg?.invite_code || '');
+    setInviteEnabled(hrOrg?.invite_code_enabled ?? true);
+    setInviteRequireApproval(hrOrg?.require_member_approval ?? false);
+  }, [hrOrg?.invite_code, hrOrg?.invite_code_enabled, hrOrg?.require_member_approval]);
 
   useEffect(() => {
     if (!activeFactory) return;
@@ -255,40 +278,167 @@ export function HrSettingsPage() {
         </p>
       </div>
 
+      <PushNotificationCard />
+
       <Card>
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">İK Davet Kodu</h2>
-            <p className="mt-1 font-mono text-xl font-bold text-slate-900">
-              {hrOrg?.invite_code || '—'}
-            </p>
-            {!isOrgOwner ? (
-              <p className="mt-1 text-xs text-gray-500">
-                Davet kodunu yalnızca İK Firma Sahibi yenileyebilir.
+        <div className="space-y-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-gray-900">İK Davet Kodu &amp; Katılım Güvenliği</h2>
+                {hrOrg?.invite_code_enabled === false ? (
+                  <Badge tone="danger">Alımlar Kapalı</Badge>
+                ) : hrOrg?.invite_code_expires_at &&
+                  new Date(hrOrg.invite_code_expires_at).getTime() < Date.now() ? (
+                  <Badge tone="warning">Süresi Dolmuş</Badge>
+                ) : (
+                  <Badge tone="success">Aktif</Badge>
+                )}
+                {hrOrg?.require_member_approval ? (
+                  <Badge tone="warning">Onaylı Katılım</Badge>
+                ) : null}
+              </div>
+              <p className="mt-1 font-mono text-xl font-bold text-slate-900">
+                {hrOrg?.invite_code || '—'}
               </p>
+              {hrOrg?.invite_code_expires_at ? (
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Son geçerlilik:{' '}
+                  {new Date(hrOrg.invite_code_expires_at).toLocaleString('tr-TR')}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs text-gray-500">Geçerlilik: Süresiz</p>
+              )}
+              {!isOrgOwner ? (
+                <p className="mt-1 text-xs text-gray-500">
+                  Davet kodunu ve katılım güvenliği ayarlarını yalnızca İK Firma Sahibi
+                  değiştirebilir.
+                </p>
+              ) : null}
+            </div>
+
+            {isOrgOwner ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={async () => {
+                  if (busyAction) return;
+                  setBusyAction('invite');
+                  try {
+                    const code = await regenerateInviteCode();
+                    setInviteCodeInput(code);
+                    toast.success(`Yeni davet kodu üretildi: ${code}`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Kod yenilenemedi.');
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>{busyAction === 'invite' ? 'Üretiliyor...' : 'Rastgele Üret'}</span>
+              </Button>
             ) : null}
           </div>
+
           {isOrgOwner ? (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busyAction !== null}
-              onClick={async () => {
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
                 if (busyAction) return;
-                setBusyAction('invite');
+                setBusyAction('invite-settings');
                 try {
-                  const code = await regenerateInviteCode();
-                  toast.success(`Yeni davet kodu üretildi: ${code}`);
+                  let expiresAt: string | null = hrOrg?.invite_code_expires_at ?? null;
+                  if (inviteExpiryPreset === 'never') {
+                    expiresAt = null;
+                  } else if (inviteExpiryPreset === '24h') {
+                    expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+                  } else if (inviteExpiryPreset === '7d') {
+                    expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+                  } else if (inviteExpiryPreset === '30d') {
+                    expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+                  }
+
+                  await updateInviteSettings({
+                    inviteCode: inviteCodeInput,
+                    enabled: inviteEnabled,
+                    expiresAt,
+                    requireApproval: inviteRequireApproval,
+                  });
+                  setInviteExpiryPreset('keep');
+                  toast.success('Davet kodu ve katılım ayarları kaydedildi.');
                 } catch (err) {
-                  toast.error(err instanceof Error ? err.message : 'Kod yenilenemedi.');
+                  toast.error(err instanceof Error ? err.message : 'Davet ayarları kaydedilemedi.');
                 } finally {
                   setBusyAction(null);
                 }
               }}
+              className="space-y-3 border-t border-gray-200 pt-4"
             >
-              <RefreshCw className="h-4 w-4" />
-              <span>{busyAction === 'invite' ? 'Üretiliyor...' : 'Yeni Kod Üret'}</span>
-            </Button>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  label="Özel Davet Kodu"
+                  placeholder="Örn. FABRIKA-2026"
+                  maxLength={24}
+                  value={inviteCodeInput}
+                  onChange={(e) =>
+                    setInviteCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+                  }
+                  hint="En az 4 karakter (harf, rakam, - veya _)"
+                  required
+                />
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-gray-800">
+                    Kod Geçerlilik Süresi
+                  </label>
+                  <select
+                    value={inviteExpiryPreset}
+                    onChange={(e) =>
+                      setInviteExpiryPreset(
+                        e.target.value as 'keep' | 'never' | '24h' | '7d' | '30d',
+                      )
+                    }
+                    className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
+                  >
+                    <option value="keep">Mevcut Süreyi Koru</option>
+                    <option value="never">Süresiz</option>
+                    <option value="24h">Şimdi Başlat — 24 Saat</option>
+                    <option value="7d">Şimdi Başlat — 7 Gün</option>
+                    <option value="30d">Şimdi Başlat — 30 Gün</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={inviteEnabled}
+                    onChange={(e) => setInviteEnabled(e.target.checked)}
+                    className="h-5 w-5 rounded border-gray-300"
+                  />
+                  <span>Davet koduyla yeni alıma izin ver</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={inviteRequireApproval}
+                    onChange={(e) => setInviteRequireApproval(e.target.checked)}
+                    className="h-5 w-5 rounded border-gray-300"
+                  />
+                  <span>Yeni katılanları önce İK onayına düşür</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" disabled={busyAction !== null}>
+                  {busyAction === 'invite-settings'
+                    ? 'Kaydediliyor...'
+                    : 'Davet Ayarlarını Kaydet'}
+                </Button>
+              </div>
+            </form>
           ) : null}
         </div>
       </Card>
@@ -659,6 +809,101 @@ export function HrSettingsPage() {
           ))}
         </div>
       </Card>
+
+      {isOrgOwner ? (
+        <Card>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-slate-700" />
+              <h2 className="text-lg font-bold text-gray-900">
+                KVKK Erişim Kayıtları &amp; Veri İmha
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={async () => {
+                  if (!hrOrg || busyAction) return;
+                  setBusyAction('kvkk-logs');
+                  try {
+                    const rows = await fetchOrgKvkkAuditLogs(hrOrg.id, 30);
+                    setAuditLogs(rows);
+                    setAuditLoaded(true);
+                    toast.success(`${rows.length} erişim kaydı yüklendi.`);
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error ? err.message : 'KVKK erişim kayıtları alınamadı.',
+                    );
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>{busyAction === 'kvkk-logs' ? 'Yükleniyor...' : 'Kayıtları Getir'}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={async () => {
+                  if (busyAction) return;
+                  setBusyAction('kvkk-cleanup');
+                  try {
+                    const res = await runKvkkRetentionCleanup(180);
+                    toast.success(
+                      `Temizlik tamamlandı: ${res.pruned_documents} eski belge, ${res.pruned_rate_limits} limit kaydı temizlendi.`,
+                    );
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error ? err.message : 'Veri imha temizliği çalıştırılamadı.',
+                    );
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>
+                  {busyAction === 'kvkk-cleanup' ? 'Temizleniyor...' : 'Süresi Dolan Verileri İmha Et'}
+                </span>
+              </Button>
+            </div>
+          </div>
+          <p className="mb-3 text-sm text-gray-600">
+            İK ekibinin çalışan kimlik/IBAN ve belge görüntüleme hareketleri değiştirilemez biçimde
+            kayıt altına alınır; 180 günü aşan ayrılmış çalışan belgeleri tek tıkla imha edilebilir.
+          </p>
+          {auditLoaded ? (
+            auditLogs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4 text-center text-xs text-gray-500">
+                Henüz KVKK erişim kaydı oluşmamış.
+              </div>
+            ) : (
+              <div className="max-h-64 space-y-2 overflow-y-auto">
+                {auditLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="neutral">{log.action}</Badge>
+                      <span className="font-semibold text-gray-800">
+                        {log.resource_type || 'kayıt'}
+                      </span>
+                    </div>
+                    <span className="text-gray-500">
+                      {new Date(log.created_at).toLocaleString('tr-TR')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : null}
+        </Card>
+      ) : null}
 
       <Modal open={addOpen} title="İK Ekibine Üye Ekle" onClose={() => setAddOpen(false)}>
         <form onSubmit={handleAddMember} className="space-y-4">

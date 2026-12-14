@@ -122,6 +122,9 @@ export interface HrOrganization {
   id: string;
   name: string;
   invite_code: string;
+  invite_code_enabled?: boolean;
+  invite_code_expires_at?: string | null;
+  require_member_approval?: boolean;
   requested_doc_types: DocType[];
   preferred_bank?: string | null;
   payment_schedule?: PaymentScheduleConfig | null;
@@ -272,7 +275,7 @@ export interface HrWorkerMembership {
   secondary_stop_slug: string | null;
   custom_stop_text: string | null;
   assigned_shuttle_route_id: string | null;
-  status: 'active' | 'left' | 'removed' | 'blacklisted';
+  status: 'active' | 'pending_approval' | 'left' | 'removed' | 'blacklisted';
   share_sensitive_data?: boolean;
   share_tc?: boolean;
   share_iban?: boolean;

@@ -1,20 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
-import { formatTrPhoneDisplay, sendMockOtp, smsMode, verifyMockOtp } from '@/lib/smsOtp';
+import { isTurnstileEnabled, TurnstileWidget } from '@/components/ui/TurnstileWidget';
+import { formatTrPhoneDisplay } from '@/lib/smsOtp';
 
 export function RegisterPage() {
-  const { registerUser, checkRegistrationAvailable } = useAuth();
+  const { registerUser } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [step, setStep] = useState<'form' | 'otp'>('form');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -22,17 +23,9 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
-
-  const [otpCode, setOtpCode] = useState('');
-  const [mockHintCode, setMockHintCode] = useState('');
-  const [cooldown, setCooldown] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const id = window.setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => window.clearInterval(id);
-  }, [cooldown]);
 
   async function handleFormSubmit(e: FormEvent) {
     e.preventDefault();
@@ -56,38 +49,13 @@ export function RegisterPage() {
       toast.error('Devam etmek için KVKK aydınlatma metnini onaylamalısınız.');
       return;
     }
+    if (isTurnstileEnabled && !captchaToken) {
+      toast.error('Lütfen güvenlik (robot) doğrulamasını tamamlayın.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await checkRegistrationAvailable(email, phone);
-      const res = await sendMockOtp(phone);
-      setMockHintCode(res.devCode);
-      setCooldown(res.cooldownSec);
-      setStep('otp');
-      toast.info('Doğrulama kodu oluşturuldu.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'SMS doğrulama kodu gönderilemedi.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleResendOtp() {
-    try {
-      const res = await sendMockOtp(phone);
-      setMockHintCode(res.devCode);
-      setCooldown(res.cooldownSec);
-      toast.info('Yeni doğrulama kodu gönderildi.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Kod tekrar gönderilemedi.');
-    }
-  }
-
-  async function handleOtpSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await verifyMockOtp(phone, otpCode);
       const cleanFirst = firstName.trim();
       const cleanLast = lastName.trim();
       await registerUser({
@@ -98,11 +66,14 @@ export function RegisterPage() {
         email,
         password,
         role: 'worker',
+        captchaToken: captchaToken || undefined,
       });
       toast.success('Hesabınız başarıyla oluşturuldu.');
       navigate('/', { replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Doğrulama başarısız.');
+      setCaptchaToken('');
+      setCaptchaResetKey((k) => k + 1);
+      toast.error(err instanceof Error ? err.message : 'Kayıt oluşturulamadı.');
     } finally {
       setSubmitting(false);
     }
@@ -117,14 +88,12 @@ export function RegisterPage() {
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Yeni Hesap Oluştur</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Tek seferlik telefon doğrulaması ile güvenli kayıt
-          </p>
+          <p className="mt-1 text-sm text-gray-600">Hızlı ve güvenli çalışan kaydı</p>
         </div>
 
         <Card>
-          {step === 'form' ? (
-            <form onSubmit={handleFormSubmit} className="space-y-4">
+          <TenantSwitchButton />
+          <form onSubmit={handleFormSubmit} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
                   label="Ad"
@@ -149,7 +118,7 @@ export function RegisterPage() {
                 placeholder="05XX XXX XX XX"
                 value={phone}
                 onChange={(e) => setPhone(formatTrPhoneDisplay(e.target.value))}
-                hint="Kayıt sırasında tek seferlik SMS doğrulaması yapılır."
+                hint="Giriş yaparken ve İK ile servis koordinasyonu için kullanılır."
                 required
               />
 
@@ -196,61 +165,16 @@ export function RegisterPage() {
                 </span>
               </label>
 
-              <Button type="submit" fullWidth disabled={submitting}>
-                {submitting ? 'Kod Gönderiliyor...' : 'SMS Doğrulama Kodu Gönder'}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleOtpSubmit} className="space-y-4">
-              <button
-                type="button"
-                onClick={() => setStep('form')}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Bilgilere Geri Dön</span>
-              </button>
-
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5 text-sm text-gray-800">
-                <strong>{phone}</strong> numarasına 6 haneli doğrulama kodu gönderildi.
-              </div>
-
-              {smsMode === 'mock' && mockHintCode ? (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900">
-                  <strong>Ücretsiz Mock SMS Modu:</strong> Test doğrulama kodunuz:{' '}
-                  <span className="font-mono text-base font-bold tracking-wider">
-                    {mockHintCode}
-                  </span>
-                </div>
-              ) : null}
-
-              <Input
-                label="6 Haneli Doğrulama Kodu"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="123456"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                required
+              <TurnstileWidget
+                onVerify={setCaptchaToken}
+                onExpire={() => setCaptchaToken('')}
+                resetKey={captchaResetKey}
               />
 
-              <Button type="submit" variant="success" fullWidth disabled={submitting}>
-                <CheckCircle2 className="h-5 w-5" />
-                <span>{submitting ? 'Doğrulanıyor...' : 'Doğrula ve Kaydı Tamamla'}</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="secondary"
-                fullWidth
-                disabled={cooldown > 0}
-                onClick={handleResendOtp}
-              >
-                {cooldown > 0 ? `Tekrar Gönder (${cooldown} sn)` : 'Kodu Tekrar Gönder'}
+              <Button type="submit" fullWidth disabled={submitting}>
+                {submitting ? 'Kayıt Oluşturuluyor...' : 'Kayıt Ol'}
               </Button>
             </form>
-          )}
 
           <div className="mt-5 border-t border-gray-200 pt-4 text-center">
             <p className="text-sm text-gray-600">

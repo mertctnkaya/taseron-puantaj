@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
+import { isTurnstileEnabled, TurnstileWidget } from '@/components/ui/TurnstileWidget';
+import { getRememberSession } from '@/lib/supabase';
 import { formatTrPhoneDisplay } from '@/lib/smsOtp';
 
 export function LoginPage() {
@@ -19,19 +22,32 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [rememberMe, setRememberMe] = useState(getRememberSession);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (isTurnstileEnabled && !captchaToken) {
+      toast.error('Lütfen güvenlik (robot) doğrulamasını tamamlayın.');
+      return;
+    }
     setSubmitting(true);
     try {
+      const opts = {
+        captchaToken: captchaToken || undefined,
+        rememberMe,
+      };
       if (mode === 'phone') {
-        await signInWithPhone(phone, password);
+        await signInWithPhone(phone, password, opts);
       } else {
-        await signInWithEmail(email, password);
+        await signInWithEmail(email, password, opts);
       }
       navigate('/', { replace: true });
     } catch (err) {
+      setCaptchaToken('');
+      setCaptchaResetKey((k) => k + 1);
       toast.error(err instanceof Error ? err.message : 'Giriş yapılamadı.');
     } finally {
       setSubmitting(false);
@@ -53,6 +69,7 @@ export function LoginPage() {
         </div>
 
         <Card>
+          <TenantSwitchButton />
           <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-gray-100 p-1">
             <button
               type="button"
@@ -116,6 +133,22 @@ export function LoginPage() {
                   {showPass ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               }
+            />
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-gray-700 select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300"
+              />
+              <span>Bu cihazda oturumu açık tut</span>
+            </label>
+
+            <TurnstileWidget
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              resetKey={captchaResetKey}
             />
 
             <Button type="submit" fullWidth disabled={submitting}>

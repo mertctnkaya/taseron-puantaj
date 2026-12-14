@@ -1,16 +1,21 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, setRememberSession, supabase } from '@/lib/supabase';
 import { loadDemoDb, saveDemoDb } from '@/lib/demoStore';
+import { deactivateCurrentPushToken } from '@/lib/pushNotifications';
 import { normalizeTrPhone } from '@/lib/smsOtp';
 import type { Profile, SystemRole } from '@/types/database';
+
+interface SignInOptions {
+  captchaToken?: string;
+  rememberMe?: boolean;
+}
 
 interface AuthContextValue {
   user: Profile | null;
   loading: boolean;
   isDemoMode: boolean;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
-  signInWithPhone: (phone: string, password: string) => Promise<void>;
-  checkRegistrationAvailable: (email: string, phone: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string, options?: SignInOptions) => Promise<void>;
+  signInWithPhone: (phone: string, password: string, options?: SignInOptions) => Promise<void>;
   registerUser: (params: {
     firstName?: string;
     lastName?: string;
@@ -19,7 +24,7 @@ interface AuthContextValue {
     email: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
-    hrCompanyName?: string;
+    captchaToken?: string;
   }) => Promise<void>;
   signInAsDemoRole: (role: SystemRole) => void;
   signOut: () => Promise<void>;
@@ -102,8 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  async function signInWithEmail(email: string, password: string) {
+  async function signInWithEmail(email: string, password: string, options?: SignInOptions) {
     const cleanEmail = email.trim().toLowerCase();
+    if (options?.rememberMe !== undefined) {
+      setRememberSession(options.rememberMe);
+    }
     if (!isSupabaseConfigured || !supabase) {
       const db = loadDemoDb();
       const found = db.users.find((u) => u.email?.toLowerCase() === cleanEmail);
@@ -119,8 +127,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-    if (error) throw new Error('E-posta veya şifre hatalı.');
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+      options: options?.captchaToken ? { captchaToken: options.captchaToken } : undefined,
+    });
+    if (error) {
+      if (error.message.toLowerCase().includes('captcha')) {
+        throw new Error('Güvenlik doğrulaması geçersiz. Lütfen tekrar doğrulayıp deneyin.');
+      }
+      throw new Error('E-posta veya şifre hatalı.');
+    }
     if (data.user) {
       const { data: profile, error: profileErr } = await supabase
         .from('profiles')
@@ -137,8 +154,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signInWithPhone(phone: string, password: string) {
+  async function signInWithPhone(phone: string, password: string, options?: SignInOptions) {
     const normalizedPhone = normalizeTrPhone(phone);
+    if (options?.rememberMe !== undefined) {
+      setRememberSession(options.rememberMe);
+    }
     if (!isSupabaseConfigured || !supabase) {
       const db = loadDemoDb();
       const found = db.users.find((u) => u.phone === normalizedPhone);
@@ -157,8 +177,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signInWithPassword({
       phone: normalizedPhone,
       password,
+      options: options?.captchaToken ? { captchaToken: options.captchaToken } : undefined,
     });
-    if (error) throw new Error('Telefon numarası veya şifre hatalı.');
+    if (error) {
+      if (error.message.toLowerCase().includes('captcha')) {
+        throw new Error('Güvenlik doğrulaması geçersiz. Lütfen tekrar doğrulayıp deneyin.');
+      }
+      throw new Error('Telefon numarası veya şifre hatalı.');
+    }
     if (data.user) {
       const { data: profile, error: profileErr } = await supabase
         .from('profiles')
@@ -183,15 +209,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
-    hrCompanyName?: string;
+    captchaToken?: string;
   }) {
     const normalizedPhone = normalizeTrPhone(params.phone);
     const cleanEmail = params.email.trim().toLowerCase();
     const cleanFirst = params.firstName?.trim() || '';
     const cleanLast = params.lastName?.trim() || '';
     const cleanFull = [cleanFirst, cleanLast].filter(Boolean).join(' ') || params.fullName.trim();
-
-    await checkRegistrationAvailable(cleanEmail, normalizedPhone);
 
     if (!isSupabaseConfigured || !supabase) {
       const db = loadDemoDb();
@@ -204,17 +228,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const newId = `user-${Date.now()}`;
       const nowIso = new Date().toISOString();
-      const matchedDriverRoutes =
-        params.role === 'worker'
-          ? db.shuttleRoutes.filter(
-              (sr) =>
-                sr.is_active &&
-                sr.driver_phone &&
-                normalizeTrPhone(sr.driver_phone) === normalizedPhone,
-            )
-          : [];
-      const resolvedRole: SystemRole =
-        matchedDriverRoutes.length > 0 ? 'driver' : params.role;
 
       const newProfile: Profile & { password?: string } = {
         id: newId,
@@ -222,66 +235,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         last_name: cleanLast || null,
         full_name: cleanFull,
         phone: normalizedPhone,
-        phone_verified_at: nowIso,
+        phone_verified_at: null,
         email: cleanEmail,
         tc_kimlik_no: null,
-        system_role: resolvedRole,
+        system_role: 'worker',
         is_active: true,
         kvkk_accepted_at: nowIso,
         created_at: nowIso,
         password: params.password,
       };
       db.users.push(newProfile);
-
-      if (resolvedRole === 'driver') {
-        db.shuttleRoutes = db.shuttleRoutes.map((sr) =>
-          sr.is_active &&
-          sr.driver_phone &&
-          normalizeTrPhone(sr.driver_phone) === normalizedPhone
-            ? { ...sr, driver_profile_id: newId }
-            : sr,
-        );
-      } else if (resolvedRole === 'hr' && params.hrCompanyName?.trim()) {
-        const orgId = `hr-org-${Date.now()}`;
-        const codePrefix = params.hrCompanyName
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, '')
-          .slice(0, 5) || 'IK';
-        db.hrOrgs.push({
-          id: orgId,
-          name: params.hrCompanyName.trim(),
-          invite_code: `${codePrefix}-${Math.floor(1000 + Math.random() * 9000)}`,
-          requested_doc_types: ['kimlik_on', 'adli_sicil'],
-          status: 'pending',
-          created_at: nowIso,
-          members: [
-            {
-              id: `hm-${Date.now()}`,
-              hr_org_id: orgId,
-              profile_id: newId,
-              full_name: newProfile.full_name,
-              email: newProfile.email,
-              phone: newProfile.phone,
-              role: 'org_owner',
-              is_active: true,
-            },
-          ],
-        });
-      } else if (resolvedRole === 'worker') {
-        db.workers.unshift({
-          id: newId,
-          full_name: newProfile.full_name,
-          phone: newProfile.phone,
-          email: newProfile.email,
-          phone_verified: true,
-          active_hr_name: null,
-          active_factory_name: null,
-          primary_stop_name: null,
-          is_active: true,
-          created_at: nowIso,
-        });
-      }
+      db.workers.unshift({
+        id: newId,
+        full_name: newProfile.full_name,
+        phone: newProfile.phone,
+        email: newProfile.email,
+        phone_verified: false,
+        active_hr_name: null,
+        active_factory_name: null,
+        primary_stop_name: null,
+        is_active: true,
+        created_at: nowIso,
+      });
 
       saveDemoDb(db);
       localStorage.setItem(DEMO_SESSION_KEY, newId);
@@ -294,6 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: cleanEmail,
       password: params.password,
       options: {
+        ...(params.captchaToken ? { captchaToken: params.captchaToken } : {}),
         data: {
           first_name: cleanFirst || null,
           last_name: cleanLast || null,
@@ -301,17 +277,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           phone: normalizedPhone,
           requested_role: params.role,
           kvkk_accepted: true,
-          hr_company_name: params.hrCompanyName?.trim() || null,
         },
       },
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes('captcha')) {
+        throw new Error('Güvenlik doğrulaması geçersiz. Lütfen robot doğrulamasını yenileyip deneyin.');
+      }
+      if (msg.includes('already registered') || msg.includes('already exists')) {
+        throw new Error('Bu e-posta veya telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+      }
+      if (msg.includes('phone') && msg.includes('unique')) {
+        throw new Error('Bu telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
+      }
+      throw new Error(error.message);
+    }
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
     }
     if (!data.session) {
       throw new Error(
-        'Kayıt oluşturuldu. Lütfen e-posta adresinize gelen onay bağlantısına tıklayıp giriş yapın.',
+        'Kayıt oluşturuldu. Lütfen giriş yapın.',
       );
     }
     if (data.session.user) {
@@ -323,48 +310,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const resolved = (profile as Profile) || null;
       loadedUserIdRef.current = resolved?.id ?? data.session.user.id;
       setUser(resolved);
-    }
-  }
-
-  async function checkRegistrationAvailable(email: string, phone: string) {
-    const cleanEmail = email.trim().toLowerCase();
-    const normalizedPhone = normalizeTrPhone(phone);
-
-    if (!isSupabaseConfigured || !supabase) {
-      const db = loadDemoDb();
-      const emailTaken = Boolean(
-        cleanEmail && db.users.some((u) => u.email?.toLowerCase() === cleanEmail),
-      );
-      const phoneTaken = Boolean(
-        normalizedPhone && db.users.some((u) => u.phone === normalizedPhone),
-      );
-      if (emailTaken && phoneTaken) {
-        throw new Error('Bu e-posta ve telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
-      }
-      if (emailTaken) {
-        throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
-      }
-      if (phoneTaken) {
-        throw new Error('Bu telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
-      }
-      return;
-    }
-
-    const { data, error } = await supabase.rpc('check_registration_available', {
-      p_email: cleanEmail || null,
-      p_phone: normalizedPhone || null,
-    });
-    if (error) throw new Error(error.message);
-
-    const res = data as { email_taken?: boolean; phone_taken?: boolean } | null;
-    if (res?.email_taken && res?.phone_taken) {
-      throw new Error('Bu e-posta ve telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
-    }
-    if (res?.email_taken) {
-      throw new Error('Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.');
-    }
-    if (res?.phone_taken) {
-      throw new Error('Bu telefon numarası zaten kayıtlı. Lütfen giriş yapın.');
     }
   }
 
@@ -380,6 +325,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     if (isSupabaseConfigured && supabase) {
+      await deactivateCurrentPushToken().catch(() => {});
       await supabase.auth.signOut();
     }
     try {
@@ -400,7 +346,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isDemoMode: !isSupabaseConfigured,
         signInWithEmail,
         signInWithPhone,
-        checkRegistrationAvailable,
         registerUser,
         signInAsDemoRole,
         signOut,

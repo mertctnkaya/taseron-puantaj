@@ -17,6 +17,10 @@ const queryClient = new QueryClient({
   },
 });
 
+window.addEventListener('vite:preloadError', () => {
+  window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

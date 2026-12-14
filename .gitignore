@@ -10,6 +10,8 @@ coverage/
 
 # Environment variables
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 *.local
@@ -18,15 +20,33 @@ coverage/
 .vercel/
 supabase/.temp/
 supabase/.branches/
+supabase/dist-provision/
+supabase/backups/
 android/
 ios/
 
-# Logs & OS files
+# Firebase & Mobile Signing Secrets
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+serviceAccountKey.json
+service-account*.json
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pem
+*.key
+
+# Logs, Cache & OS files
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+*.tsbuildinfo
+.turbo/
+.cache/
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -36,12 +56,23 @@ desktop.ini
 !.vscode/extensions.json
 .idea/
 
-# Local AI & Planning Docs
+# Local AI, Security & Business Strategy Docs
 GEMINI.md
 PROJE_PLANI.md
 proje_plani.md
+SECURITY_AND_KVKK_PLAN.md
+MIMARI_VE_IS_PLANI.md
 dar_ca_gebze_ay_rova_servis_duraklar_envanteri.md
 durak_envanter.md
+
+# KVKK / Test Exports & DB Backups
+*.xlsx
+*.xls
+*.csv
+*.dump
+*.sql.bak
+backup-*.sql
+kvkk-verilerim-*.json
 
 # Local Seed & Test Scripts
 supabase/seed-founder.mjs

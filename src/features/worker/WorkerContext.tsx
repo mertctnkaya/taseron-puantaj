@@ -37,6 +37,7 @@ const OFFLINE_CACHE_KEY = 'taseron_puantaj_worker_offline_v1';
 interface WorkerContextValue {
   isOnline: boolean;
   myMemberships: HrWorkerMembership[];
+  pendingMemberships: HrWorkerMembership[];
   activeMembership: HrWorkerMembership | null;
   activeOrg: HrOrganization | null;
   activeFactory: Factory | null;
@@ -58,7 +59,9 @@ interface WorkerContextValue {
   activeWorkspaceId: string;
   chatEnabled: boolean;
   chatAutoCloseTime: string | null;
-  joinByHrCode: (inviteCode: string) => Promise<void>;
+  joinByHrCode: (
+    inviteCode: string,
+  ) => Promise<{ status: 'active' | 'pending_approval'; hrOrgName?: string }>;
   switchActiveHr: (membershipId: string) => Promise<void>;
   leaveHr: (membershipId: string) => Promise<void>;
   submitIntent: (
@@ -194,7 +197,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         .from('hr_worker_memberships')
         .select('*')
         .eq('worker_id', userId)
-        .eq('status', 'active')
+        .in('status', ['active', 'pending_approval'])
         .order('joined_at', { ascending: false }),
       sb
         .from('master_stops')
@@ -534,6 +537,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
   const myMemberships = db.memberships.filter(
     (m) => m.worker_id === workerId && m.status === 'active',
   );
+  const pendingMemberships = db.memberships.filter(
+    (m) => m.worker_id === workerId && m.status === 'pending_approval',
+  );
   const activeMembership = myMemberships.find((m) => m.is_currently_active) || null;
 
   const activeOrg = activeMembership
@@ -615,14 +621,20 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     }
   }, [activeMembership, activeFactory, assignedRoute]);
 
-  async function joinByHrCode(inviteCode: string) {
+  async function joinByHrCode(
+    inviteCode: string,
+  ): Promise<{ status: 'active' | 'pending_approval'; hrOrgName?: string }> {
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.rpc('join_hr_by_code', {
+      const { data, error } = await supabase.rpc('join_hr_by_code', {
         p_invite_code: inviteCode.trim(),
       });
       if (error) throw new Error(error.message);
       await refreshRemote();
-      return;
+      const res = data as { status?: string; hr_org_name?: string } | null;
+      return {
+        status: res?.status === 'pending_approval' ? 'pending_approval' : 'active',
+        hrOrgName: res?.hr_org_name,
+      };
     }
 
     const clean = inviteCode.trim().toUpperCase();
@@ -633,11 +645,27 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     if (org.status === 'suspended') {
       throw new Error('Bu İK firması şu anda askıya alınmıştır.');
     }
+    if (org.invite_code_enabled === false) {
+      throw new Error('Bu İK firması şu anda davet koduyla yeni alım kabul etmiyor.');
+    }
+    if (
+      org.invite_code_expires_at &&
+      new Date(org.invite_code_expires_at).getTime() < Date.now()
+    ) {
+      throw new Error('Bu davet kodunun geçerlilik süresi dolmuştur.');
+    }
 
     const existing = db.memberships.find((m) => m.hr_org_id === org.id && m.worker_id === workerId);
     if (existing?.status === 'blacklisted') {
       throw new Error('Bu İK firmasına katılım yetkiniz bulunmamaktadır.');
     }
+    if (existing?.status === 'pending_approval') {
+      return { status: 'pending_approval', hrOrgName: org.name };
+    }
+
+    const requiresApproval = Boolean(org.require_member_approval);
+    const targetStatus: 'active' | 'pending_approval' =
+      requiresApproval && existing?.status !== 'active' ? 'pending_approval' : 'active';
 
     const defaultLink = db.links.find((l) => l.hr_org_id === org.id && l.is_active);
     const defaultFac = defaultLink
@@ -645,20 +673,23 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       : undefined;
 
     commitDemo((prev) => {
-      // Tek aktif İK kuralı: diğer tüm aktiflikleri false yap
-      const deactivated = prev.memberships.map((m) =>
-        m.worker_id === workerId ? { ...m, is_currently_active: false } : m,
-      );
+      // Tek aktif İK kuralı: yalnızca doğrudan aktif oluyorsa diğer aktiflikleri kapat
+      const baseList =
+        targetStatus === 'active'
+          ? prev.memberships.map((m) =>
+              m.worker_id === workerId ? { ...m, is_currently_active: false } : m,
+            )
+          : prev.memberships;
 
       if (existing) {
         return {
           ...prev,
-          memberships: deactivated.map((m) =>
+          memberships: baseList.map((m) =>
             m.id === existing.id
               ? {
                   ...m,
-                  status: 'active',
-                  is_currently_active: true,
+                  status: targetStatus,
+                  is_currently_active: targetStatus === 'active',
                   assigned_workspace_id: m.assigned_workspace_id || defaultLink?.id || null,
                   assigned_factory_name:
                     m.assigned_factory_name || defaultFac?.name || null,
@@ -679,12 +710,12 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         worker_tc_kimlik_no: myTcKimlikNo || null,
         assigned_workspace_id: defaultLink?.id || null,
         assigned_factory_name: defaultFac?.name || null,
-        is_currently_active: true,
+        is_currently_active: targetStatus === 'active',
         primary_stop_slug: null,
         secondary_stop_slug: null,
         custom_stop_text: null,
         assigned_shuttle_route_id: null,
-        status: 'active',
+        status: targetStatus,
         share_sensitive_data: defaultShareSensitiveWithHr,
         docs_checklist: { kimlik: false, sgk: false, isg: false, saglik: false },
         reliability_score: 100,
@@ -692,8 +723,10 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         joined_at: new Date().toISOString(),
       };
 
-      return { ...prev, memberships: [created, ...deactivated] };
+      return { ...prev, memberships: [created, ...baseList] };
     });
+
+    return { status: targetStatus, hrOrgName: org.name };
   }
 
   async function switchActiveHr(membershipId: string) {
@@ -1162,6 +1195,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
       value={{
         isOnline,
         myMemberships,
+        pendingMemberships,
         activeMembership,
         activeOrg,
         activeFactory,
