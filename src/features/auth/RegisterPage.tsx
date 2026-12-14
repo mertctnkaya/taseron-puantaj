@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
@@ -159,9 +160,17 @@ export function RegisterPage() {
                   className="mt-1 h-5 w-5 rounded border-gray-300"
                 />
                 <span>
-                  KVKK Aydınlatma Metni kapsamında telefon numaramın diğer çalışanlara gizli
-                  tutularak yalnızca servis ve puantaj organizasyonu amacıyla işlenmesini
-                  onaylıyorum.
+                  <Link
+                    to="/kvkk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-bold text-gray-900 underline decoration-2 underline-offset-2 transition-opacity hover:opacity-80"
+                  >
+                    KVKK Aydınlatma Metni
+                  </Link>{' '}
+                  kapsamında telefon numaramın diğer çalışanlara gizli tutularak yalnızca servis ve
+                  puantaj organizasyonu amacıyla işlenmesini onaylıyorum.
                 </span>
               </label>
 
@@ -185,6 +194,8 @@ export function RegisterPage() {
             </p>
           </div>
         </Card>
+
+        <LegalFooterLinks className="justify-center pt-1" />
       </div>
     </div>
   );

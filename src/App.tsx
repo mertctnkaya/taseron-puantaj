@@ -4,6 +4,10 @@ import { useAuth } from '@/features/auth/AuthContext';
 
 const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const KvkkPage = lazy(() => import('@/features/legal/KvkkPage').then((m) => ({ default: m.KvkkPage })));
+const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
+const FaqPage = lazy(() => import('@/features/legal/FaqPage').then((m) => ({ default: m.FaqPage })));
+const NotFoundPage = lazy(() => import('@/features/legal/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 const FounderLayout = lazy(() => import('@/features/founder/FounderLayout').then((m) => ({ default: m.FounderLayout })));
 const FounderDashboardPage = lazy(() =>
@@ -88,6 +92,9 @@ export function App() {
         <Route path="/" element={<RoleHomeRedirect />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/kvkk" element={<KvkkPage />} />
+        <Route path="/gizlilik" element={<PrivacyPage />} />
+        <Route path="/sss" element={<FaqPage />} />
 
         <Route path="/founder-console" element={<FounderLayout />}>
           <Route index element={<FounderDashboardPage />} />
@@ -119,7 +126,7 @@ export function App() {
           <Route index element={<DriverHomePage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

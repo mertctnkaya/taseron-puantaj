@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks';
 import { PushPromptBanner } from '@/components/ui/PushNotificationCard';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useToast } from '@/components/ui/Toast';
@@ -115,6 +116,7 @@ export function AppShell({
             <LogOut className="h-4 w-4" />
             <span>Çıkış Yap</span>
           </button>
+          <LegalFooterLinks compact className="mt-3 justify-center" />
         </div>
       </aside>
 
@@ -145,6 +147,10 @@ export function AppShell({
         <div className="mx-auto max-w-6xl">
           {!isDemoMode ? <PushPromptBanner /> : null}
           {children}
+          <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-4 pb-2 text-xs text-gray-500">
+            <span>Taşeron Puantaj</span>
+            <LegalFooterLinks />
+          </footer>
         </div>
       </main>
 

@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { TenantSwitchButton } from '@/components/ui/TenantSwitchButton';
 import { useToast } from '@/components/ui/Toast';
@@ -205,6 +206,8 @@ export function LoginPage() {
             </div>
           </Card>
         ) : null}
+
+        <LegalFooterLinks className="justify-center pt-1" />
       </div>
     </div>
   );
