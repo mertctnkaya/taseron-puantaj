@@ -42,8 +42,8 @@ export function RegisterPage() {
       toast.error('Lütfen 05XX ile başlayan geçerli bir cep telefonu numarası girin.');
       return;
     }
-    if (!isValidEmail(email)) {
-      toast.error('Lütfen geçerli bir e-posta adresi girin.');
+    if (email.trim() && !isValidEmail(email)) {
+      toast.error('Lütfen geçerli bir e-posta adresi girin (veya boş bırakın).');
       return;
     }
     if (password.length < 8) {
@@ -128,14 +128,13 @@ export function RegisterPage() {
               />
 
               <Input
-                label="E-posta Adresi"
+                label="E-posta Adresi (Opsiyonel)"
                 type="email"
                 inputMode="email"
-                placeholder="ornek@mail.com"
+                placeholder="ornek@mail.com (isteğe bağlı)"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                hint="Kayıt sonrası İK firmasına katılmak için bu adrese 6 haneli doğrulama kodu gönderilir."
-                required
+                hint="Şimdi boş bırakabilirsiniz; İK firmasına katılmadan önce içeriden e-posta ekleyip 6 haneli kodla doğrulamanız gerekir."
               />
 
               <Input

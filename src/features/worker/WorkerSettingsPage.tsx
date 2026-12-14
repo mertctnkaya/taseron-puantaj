@@ -1002,7 +1002,7 @@ export function WorkerSettingsPage() {
             }
             placeholder={
               user?.phone && normalizeTrPhoneDigits(user.phone).length === 10
-                ? '05XX XXX XX XX veya 05XXXXXXXXX'
+                ? '05XXXXXXXXX'
                 : 'Onay bilgisini yazın'
             }
             value={deleteConfirmText}
