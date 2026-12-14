@@ -17,12 +17,15 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DriverDelayAlert } from '@/components/ui/DriverDelayAlert';
+import { EmailVerificationBox } from '@/components/ui/EmailVerificationBox';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PhoneLink } from '@/components/ui/PhoneLink';
 import { useToast } from '@/components/ui/Toast';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useWorker } from '@/features/worker/WorkerContext';
 import { getEffectiveCancelCutoffMs, getShiftTimePhase, toLocalDateIso } from '@/lib/bankUtils';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { safeExternalUrl } from '@/lib/urlSafety';
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
@@ -57,6 +60,7 @@ const actualStatusLabelMap = {
 const ABSENCE_REASONS = ['Sağlık / Hastalık', 'Ailevi Sebep', 'Ulaşım Sorunu', 'İzin / Özel İş', 'Diğer'];
 
 export function WorkerHomePage() {
+  const { user } = useAuth();
   const toast = useToast();
   const {
     pendingMemberships,
@@ -97,9 +101,15 @@ export function WorkerHomePage() {
   const [absReason, setAbsReason] = useState(ABSENCE_REASONS[0]);
   const [absNote, setAbsNote] = useState('');
 
+  const emailGateLocked = Boolean(isSupabaseConfigured && !user?.email_verified_at);
+
   async function handleJoin(e: FormEvent) {
     e.preventDefault();
     if (busyAction) return;
+    if (emailGateLocked) {
+      toast.error('İK firmasına katılmak için önce e-posta adresinizi 6 haneli kodla doğrulayın.');
+      return;
+    }
     setBusyAction('join');
     try {
       const result = await joinByHrCode(inviteCode);
@@ -251,15 +261,29 @@ export function WorkerHomePage() {
             </div>
           </div>
 
+          {emailGateLocked ? (
+            <div className="mb-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+              <div className="text-sm font-bold text-amber-950">
+                Önce E-posta Doğrulaması Gerekli
+              </div>
+              <p className="text-xs text-amber-900">
+                Güvenlik gereği İK davet kodu girebilmek için e-posta adresinizi 6 haneli kod ile
+                doğrulamalısınız.
+              </p>
+              <EmailVerificationBox compact />
+            </div>
+          ) : null}
+
           <form onSubmit={handleJoin} className="space-y-4">
             <Input
               label="İK Davet Kodu"
               placeholder="Örn. DETAY-4821"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              disabled={emailGateLocked}
               required
             />
-            <Button type="submit" fullWidth disabled={busyAction === 'join'}>
+            <Button type="submit" fullWidth disabled={emailGateLocked || busyAction === 'join'}>
               {busyAction === 'join' ? 'Katılınıyor...' : 'Kodu Onayla ve Katıl'}
             </Button>
           </form>

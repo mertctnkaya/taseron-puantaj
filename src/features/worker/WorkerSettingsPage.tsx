@@ -8,7 +8,6 @@ import {
   IdCard,
   Landmark,
   Loader2,
-  Mail,
   MapPin,
   Phone,
   Plus,
@@ -20,6 +19,7 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmailVerificationBox } from '@/components/ui/EmailVerificationBox';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PlaceSearchInput } from '@/components/ui/PlaceSearchInput';
@@ -33,7 +33,6 @@ import { recordKvkkConsent } from '@/lib/kvkkAudit';
 import {
   formatTrPhoneDisplay,
   isSyntheticEmail,
-  isValidEmail,
   normalizeTrPhoneDigits,
 } from '@/lib/smsOtp';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -85,17 +84,10 @@ function ToggleSwitch({
 export function WorkerSettingsPage() {
   const toast = useToast();
   const navigate = useNavigate();
-  const { user, refreshProfile, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [phoneVerifyCode, setPhoneVerifyCode] = useState('');
-  const [phoneCodeRequested, setPhoneCodeRequested] = useState(false);
-  const [phoneTestCode, setPhoneTestCode] = useState<string | null>(null);
-  const [emailInput, setEmailInput] = useState(() =>
-    user?.email && !isSyntheticEmail(user.email) ? user.email : '',
-  );
-  const [authEmailVerified, setAuthEmailVerified] = useState(false);
-  const [authEmailAddress, setAuthEmailAddress] = useState<string | null>(null);
+  const emailGateLocked = Boolean(isSupabaseConfigured && !user?.email_verified_at);
   const {
     myMemberships,
     activeMembership,
@@ -157,121 +149,6 @@ export function WorkerSettingsPage() {
       setSelectedDocType(availableDocOptions[0]);
     }
   }, [myDocuments.length]);
-
-  useEffect(() => {
-    const visibleEmail = user?.email && !isSyntheticEmail(user.email) ? user.email : '';
-    if (visibleEmail) {
-      setEmailInput(visibleEmail);
-    }
-    if (!isSupabaseConfigured || !supabase) return;
-    let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!active || !data.user) return;
-      const au = data.user;
-      if (au.email && !isSyntheticEmail(au.email)) {
-        setAuthEmailAddress(au.email);
-        setEmailInput((prev) => prev || au.email || '');
-      }
-      setAuthEmailVerified(
-        Boolean(au.email_confirmed_at && au.email && !isSyntheticEmail(au.email)),
-      );
-    });
-    return () => {
-      active = false;
-    };
-  }, [user?.email, user?.phone_verified_at]);
-
-  async function handleRequestPhoneCode() {
-    if (busyAction || !user?.phone) return;
-    setBusyAction('phone-req');
-    try {
-      if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.rpc('request_phone_verification_code');
-        if (error) throw new Error(error.message);
-        const res = (data || {}) as { test_code?: string };
-        setPhoneTestCode(res.test_code || null);
-      } else {
-        setPhoneTestCode('123456');
-      }
-      setPhoneCodeRequested(true);
-      toast.success('6 haneli doğrulama kodu oluşturuldu.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Doğrulama kodu oluşturulamadı.');
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleVerifyPhoneCode(e: FormEvent) {
-    e.preventDefault();
-    if (busyAction) return;
-    const digits = phoneVerifyCode.replace(/\D/g, '');
-    if (digits.length !== 6) {
-      toast.error('Lütfen 6 haneli doğrulama kodunu eksiksiz girin.');
-      return;
-    }
-    setBusyAction('phone-verify');
-    try {
-      if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.rpc('verify_phone_verification_code', {
-          p_code: digits,
-        });
-        if (error) throw new Error(error.message);
-        await refreshProfile();
-      } else {
-        setPhoneTestCode(null);
-      }
-      setPhoneCodeRequested(false);
-      setPhoneVerifyCode('');
-      setPhoneTestCode(null);
-      toast.success('Telefon numaranız doğrulandı.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Kod doğrulanamadı.');
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleSaveContactEmail(e: FormEvent) {
-    e.preventDefault();
-    if (busyAction) return;
-    const cleanEmail = emailInput.trim().toLowerCase();
-    if (!isValidEmail(cleanEmail)) {
-      toast.error('Lütfen geçerli bir e-posta adresi girin.');
-      return;
-    }
-    if (isSyntheticEmail(cleanEmail)) {
-      toast.error('Lütfen kendi kişisel e-posta adresinizi girin.');
-      return;
-    }
-    setBusyAction('email-save');
-    try {
-      if (isSupabaseConfigured && supabase) {
-        const { error: rpcErr } = await supabase.rpc('update_my_contact_email', {
-          p_email: cleanEmail,
-        });
-        if (rpcErr) throw new Error(rpcErr.message);
-
-        const { error: authErr } = await supabase.auth.updateUser({ email: cleanEmail });
-        if (authErr) {
-          toast.warning(
-            `İletişim e-postanız kaydedildi; doğrulama postası gönderilemedi: ${authErr.message}`,
-          );
-        } else {
-          toast.success(
-            'E-posta adresiniz kaydedildi ve doğrulama bağlantısı adresinize gönderildi.',
-          );
-        }
-        await refreshProfile();
-      } else {
-        toast.success('E-posta adresiniz güncellendi.');
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'E-posta kaydedilemedi.');
-    } finally {
-      setBusyAction(null);
-    }
-  }
 
   const stopPool = supportedStops.length > 0 ? supportedStops : allStops;
   const searchResults = searchMasterStops(stopPool, stopQuery, districtFilter).slice(0, 25);
@@ -420,21 +297,21 @@ export function WorkerSettingsPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-slate-700" />
-            <h2 className="text-lg font-bold text-gray-900">Hesap, Telefon &amp; E-posta Doğrulama</h2>
+            <h2 className="text-lg font-bold text-gray-900">Hesap &amp; İletişim Bilgileri</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Telefon Doğrulama */}
-            <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
+            {/* Cep Telefonu */}
+            <div className="space-y-2.5 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-slate-700" />
                   <span className="text-sm font-bold text-gray-900">Cep Telefonu</span>
                 </div>
                 {user?.phone_verified_at ? (
-                  <Badge tone="success">Doğrulandı</Badge>
+                  <Badge tone="success">İK Onaylı</Badge>
                 ) : (
-                  <Badge tone="warning">Doğrulanmadı</Badge>
+                  <Badge tone="neutral">Kayıtlı</Badge>
                 )}
               </div>
 
@@ -442,86 +319,21 @@ export function WorkerSettingsPage() {
                 {user?.phone ? formatTrPhoneDisplay(user.phone) : 'Telefon kayıtlı değil'}
               </div>
 
-              {!user?.phone_verified_at && user?.phone ? (
-                <div className="space-y-2.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    fullWidth
-                    disabled={busyAction !== null}
-                    onClick={() => void handleRequestPhoneCode()}
-                  >
-                    {busyAction === 'phone-req'
-                      ? 'Kod Oluşturuluyor...'
-                      : phoneCodeRequested
-                        ? 'Kodu Tekrar Gönder'
-                        : 'Doğrulama Kodu Gönder'}
-                  </Button>
-
-                  {phoneTestCode ? (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                      Geçici doğrulama modu (SMS sağlayıcısı bağlanana kadar): Kodunuz{' '}
-                      <strong className="font-mono text-sm">{phoneTestCode}</strong>
-                    </div>
-                  ) : null}
-
-                  {phoneCodeRequested ? (
-                    <form onSubmit={handleVerifyPhoneCode} className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        placeholder="6 haneli kod"
-                        value={phoneVerifyCode}
-                        onChange={(e) => setPhoneVerifyCode(e.target.value.replace(/\D/g, ''))}
-                        className="min-h-[48px] flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base font-mono tracking-widest"
-                        required
-                      />
-                      <Button type="submit" disabled={busyAction !== null}>
-                        {busyAction === 'phone-verify' ? 'Doğrulanıyor...' : 'Doğrula'}
-                      </Button>
-                    </form>
-                  ) : null}
-                </div>
-              ) : user?.phone_verified_at ? (
+              {user?.phone_verified_at ? (
                 <p className="text-xs text-gray-500">
-                  Onay tarihi: {new Date(user.phone_verified_at).toLocaleString('tr-TR')}
+                  İK onay tarihi: {new Date(user.phone_verified_at).toLocaleString('tr-TR')}
                 </p>
-              ) : null}
+              ) : (
+                <p className="text-xs text-gray-500">
+                  İK yöneticiniz üyeliğinizi onayladığında telefon kaydınız doğrulanmış olarak
+                  işaretlenir.
+                </p>
+              )}
             </div>
 
-            {/* E-posta Ekleme & Doğrulama */}
-            <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-slate-700" />
-                  <span className="text-sm font-bold text-gray-900">E-posta Adresi</span>
-                </div>
-                {authEmailVerified ? (
-                  <Badge tone="success">Doğrulandı</Badge>
-                ) : (user?.email && !isSyntheticEmail(user.email)) || authEmailAddress ? (
-                  <Badge tone="warning">Doğrulama Bekliyor</Badge>
-                ) : (
-                  <Badge tone="neutral">Eklenmedi</Badge>
-                )}
-              </div>
-
-              <form onSubmit={handleSaveContactEmail} className="space-y-2.5">
-                <Input
-                  label="İletişim / Kurtarma E-postası"
-                  type="email"
-                  inputMode="email"
-                  placeholder="ornek@mail.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  required
-                />
-                <Button type="submit" variant="secondary" fullWidth disabled={busyAction !== null}>
-                  {busyAction === 'email-save'
-                    ? 'Kaydediliyor...'
-                    : 'E-postayı Kaydet & Doğrulama Gönder'}
-                </Button>
-              </form>
+            {/* E-posta Ekleme & 6 Haneli Kod Doğrulama */}
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
+              <EmailVerificationBox />
             </div>
           </div>
         </div>
@@ -1013,6 +825,14 @@ export function WorkerSettingsPage() {
           })}
         </div>
 
+        {emailGateLocked ? (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Yeni bir İK firmasına katılabilmek için önce yukarıdaki{' '}
+            <strong>Hesap &amp; İletişim Bilgileri</strong> bölümünden e-posta adresinizi 6 haneli
+            kod ile doğrulayın.
+          </div>
+        ) : null}
+
         <form onSubmit={handleAddHrCode} className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1">
             <Input
@@ -1020,10 +840,11 @@ export function WorkerSettingsPage() {
               placeholder="Örn. DESEN-1905"
               value={newHrCode}
               onChange={(e) => setNewHrCode(e.target.value.toUpperCase())}
+              disabled={emailGateLocked}
               required
             />
           </div>
-          <Button type="submit" disabled={busyAction === 'join-hr'}>
+          <Button type="submit" disabled={emailGateLocked || busyAction === 'join-hr'}>
             {busyAction === 'join-hr' ? 'Ekleniyor...' : 'Katıl ve Aktifleştir'}
           </Button>
         </form>

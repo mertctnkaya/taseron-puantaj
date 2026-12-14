@@ -32,6 +32,7 @@ export interface Profile {
   phone: string | null;
   phone_verified_at: string | null;
   email: string | null;
+  email_verified_at?: string | null;
   tc_kimlik_no: string | null;
   bank_name?: string | null;
   iban?: string | null;

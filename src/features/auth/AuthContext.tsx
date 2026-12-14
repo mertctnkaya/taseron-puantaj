@@ -26,7 +26,7 @@ interface AuthContextValue {
     lastName?: string;
     fullName: string;
     phone: string;
-    email?: string;
+    email: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
     captchaToken?: string;
@@ -291,7 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastName?: string;
     fullName: string;
     phone: string;
-    email?: string;
+    email: string;
     password: string;
     role: 'hr' | 'worker' | 'driver';
     captchaToken?: string;
@@ -301,10 +301,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const normalizedPhone = normalizeTrPhone(params.phone);
     const cleanEmail = (params.email || '').trim().toLowerCase();
-    if (cleanEmail && !isValidEmail(cleanEmail)) {
+    if (!cleanEmail || !isValidEmail(cleanEmail)) {
       throw new Error('Lütfen geçerli bir e-posta adresi girin.');
     }
-    const authEmail = cleanEmail || buildSyntheticPhoneEmail(normalizedPhone);
+    const authEmail = cleanEmail;
     const cleanFirst = params.firstName?.trim() || '';
     const cleanLast = params.lastName?.trim() || '';
     const cleanFull = [cleanFirst, cleanLast].filter(Boolean).join(' ') || params.fullName.trim();
@@ -328,7 +328,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         full_name: cleanFull,
         phone: normalizedPhone,
         phone_verified_at: null,
-        email: cleanEmail || null,
+        email: cleanEmail,
+        email_verified_at: null,
         tc_kimlik_no: null,
         system_role: 'worker',
         is_active: true,
