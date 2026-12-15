@@ -157,7 +157,7 @@ export function PushNotificationCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-slate-700" />
-            <h2 className="text-lg font-bold text-gray-900">Anlık Bildirimler (Push)</h2>
+            <h2 className="text-lg font-bold text-gray-900">Anlık Bildirimler</h2>
           </div>
           {!configured ? (
             <Badge tone="warning">Ortam Değişkeni Bekleniyor</Badge>

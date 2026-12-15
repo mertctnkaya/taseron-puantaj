@@ -56,6 +56,16 @@ export interface WorkerDocument {
   demo_data_url?: string;
 }
 
+export interface WorkerBankAccount {
+  id: string;
+  worker_id: string;
+  bank_name: string;
+  iban: string;
+  is_default: boolean;
+  assigned_hr_org_id: string | null;
+  created_at: string;
+}
+
 export interface FactoryShift {
   id: string;
   factory_id: string;

@@ -95,9 +95,10 @@ export function WorkerSettingsPage() {
     supportedStops,
     allStops,
     myDocuments,
-    myTcKimlikNo,
+    myBankAccounts,
     myBankName,
     myIban,
+    myTcKimlikNo,
     defaultShareSensitiveWithHr,
     joinByHrCode,
     switchActiveHr,
@@ -105,7 +106,9 @@ export function WorkerSettingsPage() {
     updateMyStops,
     requestCustomStop,
     updateTcKimlik,
-    updateBankInfo,
+    addBankAccount,
+    setBankAccountAssignment,
+    deleteBankAccount,
     uploadMyDocument,
     deleteMyDocument,
     updateDefaultShareSensitive,
@@ -127,8 +130,12 @@ export function WorkerSettingsPage() {
   const availableDocOptions = DOC_OPTIONS.filter((dt) => !uploadedDocTypes.has(dt));
 
   const [tcInput, setTcInput] = useState(myTcKimlikNo);
-  const [bankNameInput, setBankNameInput] = useState(requiredBank || myBankName);
-  const [ibanInput, setIbanInput] = useState(myIban ? formatTrIbanDisplay(myIban) : '');
+  const [bankNameInput, setBankNameInput] = useState(() => requiredBank || '');
+  const [ibanInput, setIbanInput] = useState('');
+  const [bankAssignmentInput, setBankAssignmentInput] = useState<string>(() =>
+    myBankAccounts.length === 0 ? 'default' : 'none',
+  );
+  const [assignmentTouched, setAssignmentTouched] = useState(false);
   const [selectedDocType, setSelectedDocType] = useState<DocType>(
     availableDocOptions[0] || 'adli_sicil',
   );
@@ -140,9 +147,15 @@ export function WorkerSettingsPage() {
   }, [myTcKimlikNo]);
 
   useEffect(() => {
-    setBankNameInput(requiredBank || myBankName);
-    setIbanInput(myIban ? formatTrIbanDisplay(myIban) : '');
-  }, [requiredBank, myBankName, myIban]);
+    if (!requiredBank) return;
+    const alreadyHasPreferred = myBankAccounts.some((b) => b.bank_name === requiredBank);
+    if (!alreadyHasPreferred) {
+      setBankNameInput((prev) => prev || requiredBank);
+      if (!assignmentTouched && activeOrg?.id) {
+        setBankAssignmentInput(myBankAccounts.length === 0 ? 'default' : `hr:${activeOrg.id}`);
+      }
+    }
+  }, [requiredBank, activeOrg?.id, myBankAccounts.length]);
 
   useEffect(() => {
     if (availableDocOptions.length > 0 && !availableDocOptions.includes(selectedDocType)) {
@@ -231,15 +244,45 @@ export function WorkerSettingsPage() {
     }
   }
 
-  async function handleSaveBank(e: FormEvent) {
+  async function handleAddBank(e: FormEvent) {
     e.preventDefault();
     if (busyAction) return;
-    setBusyAction('bank');
+    setBusyAction('bank-add');
     try {
-      await updateBankInfo(bankNameInput, ibanInput);
-      toast.success('Banka ve IBAN bilgileriniz kaydedildi.');
+      await addBankAccount(bankNameInput, ibanInput, bankAssignmentInput);
+      setIbanInput('');
+      setBankNameInput('');
+      setAssignmentTouched(false);
+      setBankAssignmentInput('none');
+      toast.success('Banka ve IBAN hesabınız eklendi.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Banka bilgileri kaydedilemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleBankAssignmentChange(accountId: string, nextAssignment: string) {
+    if (busyAction) return;
+    setBusyAction(`bank-assign-${accountId}`);
+    try {
+      await setBankAccountAssignment(accountId, nextAssignment);
+      toast.success('IBAN paylaşım tercihi güncellendi.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Tercih güncellenemedi.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleDeleteBankAccount(accountId: string) {
+    if (busyAction) return;
+    setBusyAction(`bank-del-${accountId}`);
+    try {
+      await deleteBankAccount(accountId);
+      toast.info('IBAN kaydı silindi.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'IBAN silinemedi.');
     } finally {
       setBusyAction(null);
     }
@@ -561,60 +604,165 @@ export function WorkerSettingsPage() {
 
       {/* Banka & IBAN Bilgilerim */}
       <Card>
-        <div className="mb-3 flex items-center gap-2">
-          <Landmark className="h-5 w-5 text-slate-700" />
-          <h2 className="text-lg font-bold text-gray-900">Banka & IBAN Bilgilerim</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Landmark className="h-5 w-5 text-slate-700" />
+            <h2 className="text-lg font-bold text-gray-900">Banka &amp; IBAN Bilgilerim</h2>
+          </div>
+          <Badge tone="neutral">{myBankAccounts.length} / 5</Badge>
         </div>
         <p className="mb-3 text-sm text-gray-600">
-          Yevmiye ve hakediş ödemeleri için banka adı ve IBAN bilginizi ekleyin. Gizlilik
-          ayarından paylaşımı kapatırsanız İK bu bilgiyi göremez.
+          Birden fazla banka IBAN&apos;ı ekleyebilir; her IBAN&apos;ın yanındaki seçimle tüm
+          İK&apos;lar için <strong>Varsayılan</strong> yapabilir veya yalnızca belirli bir İK
+          firmasına atayabilirsiniz.
         </p>
 
-        {requiredBank ? (
+        {requiredBank && !myBankAccounts.some((b) => b.bank_name === requiredBank) ? (
           <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800">
-            <strong>{activeOrg?.name}</strong> İK&apos;nız yalnızca{' '}
-            <strong>{requiredBank}</strong> ile çalışmaktadır. Lütfen {requiredBank} hesabınıza ait
-            IBAN bilgisini girin.
+            <strong>{activeOrg?.name}</strong> İK&apos;nız <strong>{requiredBank}</strong> ile
+            çalışmayı önermektedir. Aşağıdan ekleyip bu İK&apos;ya atayabilirsiniz.
           </div>
         ) : null}
 
-        <form onSubmit={handleSaveBank} className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
-          <div className="sm:col-span-4">
-            <label className="mb-1.5 block text-sm font-semibold text-gray-800">Banka Adı</label>
-            <select
-              value={requiredBank || bankNameInput}
-              onChange={(e) => setBankNameInput(e.target.value)}
-              disabled={Boolean(requiredBank)}
-              className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 disabled:bg-gray-50 disabled:text-gray-700"
-            >
-              {requiredBank ? (
-                <option value={requiredBank}>{requiredBank}</option>
-              ) : (
-                <>
-                  <option value="">Banka seçin...</option>
-                  {TR_BANKS.map((bank) => (
-                    <option key={bank} value={bank}>
-                      {bank}
-                    </option>
-                  ))}
-                </>
-              )}
-            </select>
+        {myBankAccounts.length < 5 ? (
+          <form
+            onSubmit={handleAddBank}
+            className="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3.5 sm:grid-cols-12 sm:items-end"
+          >
+            <div className="sm:col-span-3">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-800">Banka Adı</label>
+              <select
+                value={bankNameInput}
+                onChange={(e) => {
+                  const chosenBank = e.target.value;
+                  setBankNameInput(chosenBank);
+                  if (!assignmentTouched && activeOrg?.preferred_bank === chosenBank && activeOrg.id) {
+                    setBankAssignmentInput(
+                      myBankAccounts.length === 0 ? 'default' : `hr:${activeOrg.id}`,
+                    );
+                  }
+                }}
+                className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
+                required
+              >
+                <option value="">Banka seçin...</option>
+                {TR_BANKS.map((bank) => (
+                  <option key={bank} value={bank}>
+                    {bank}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-4">
+              <Input
+                label="IBAN"
+                placeholder="TR00 0000 0000 0000 0000 0000 00"
+                value={ibanInput}
+                onChange={(e) => setIbanInput(formatTrIbanDisplay(normalizeTrIban(e.target.value)))}
+                required
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-800">
+                Kim Görsün?
+              </label>
+              <select
+                value={bankAssignmentInput}
+                onChange={(e) => {
+                  setAssignmentTouched(true);
+                  setBankAssignmentInput(e.target.value);
+                }}
+                className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900"
+              >
+                <option value="default">Varsayılan (Genel)</option>
+                <option value="none">Sadece Kayıtlı</option>
+                {myMemberships.map((m) => (
+                  <option key={m.hr_org_id} value={`hr:${m.hr_org_id}`}>
+                    Sadece: {m.hr_org_name || 'İK Firması'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" fullWidth disabled={busyAction !== null}>
+                {busyAction === 'bank-add' ? 'Ekleniyor...' : 'IBAN Ekle'}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            En fazla 5 IBAN ekleyebilirsiniz. Yeni eklemek için mevcutlardan birini silin.
           </div>
-          <div className="sm:col-span-5">
-            <Input
-              label="IBAN"
-              placeholder="TR00 0000 0000 0000 0000 0000 00"
-              value={ibanInput}
-              onChange={(e) => setIbanInput(formatTrIbanDisplay(normalizeTrIban(e.target.value)))}
-            />
+        )}
+
+        {myBankAccounts.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-500">
+            Henüz kayıtlı banka / IBAN hesabınız yok.
           </div>
-          <div className="sm:col-span-3">
-            <Button type="submit" variant="secondary" fullWidth disabled={busyAction === 'bank'}>
-              {busyAction === 'bank' ? 'Kaydediliyor...' : 'IBAN Kaydet'}
-            </Button>
+        ) : (
+          <div className="space-y-2.5">
+            {myBankAccounts.map((acc) => {
+              const assignVal = acc.assigned_hr_org_id
+                ? `hr:${acc.assigned_hr_org_id}`
+                : acc.is_default
+                  ? 'default'
+                  : 'none';
+              const assignedOrgName = acc.assigned_hr_org_id
+                ? myMemberships.find((m) => m.hr_org_id === acc.assigned_hr_org_id)?.hr_org_name ||
+                  'İK Firması'
+                : null;
+              return (
+                <div
+                  key={acc.id}
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-gray-900">{acc.bank_name}</span>
+                      {acc.is_default ? (
+                        <Badge tone="success">Varsayılan</Badge>
+                      ) : assignedOrgName ? (
+                        <Badge tone="neutral">{assignedOrgName}</Badge>
+                      ) : (
+                        <Badge tone="warning">Sadece Kayıtlı</Badge>
+                      )}
+                    </div>
+                    <div className="font-mono text-sm font-semibold text-gray-700 break-all">
+                      {formatTrIbanDisplay(acc.iban)}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <select
+                      aria-label={`${acc.bank_name} IBAN görünürlük seçimi`}
+                      value={assignVal}
+                      disabled={busyAction !== null}
+                      onChange={(e) => void handleBankAssignmentChange(acc.id, e.target.value)}
+                      className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-800"
+                    >
+                      <option value="default">Varsayılan (Genel)</option>
+                      <option value="none">Sadece Kayıtlı</option>
+                      {myMemberships.map((m) => (
+                        <option key={m.hr_org_id} value={`hr:${m.hr_org_id}`}>
+                          {m.hr_org_name || 'İK Firması'}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleDeleteBankAccount(acc.id)}
+                      aria-label="IBAN kaydını sil"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </form>
+        )}
       </Card>
 
       {/* 3. İK Firmalarım (Tek Aktif İK Kuralı) */}
@@ -886,6 +1034,7 @@ export function WorkerSettingsPage() {
                       bank_name: myBankName || null,
                       iban: myIban || null,
                     },
+                    bank_accounts: myBankAccounts,
                     memberships: myMemberships,
                     documents: myDocuments.map((d) => ({
                       id: d.id,

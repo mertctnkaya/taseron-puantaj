@@ -29,6 +29,7 @@ import type {
   ShuttleRoute,
   TripStopItem,
   WorkerAbsence,
+  WorkerBankAccount,
   WorkerDocument,
 } from '@/types/database';
 
@@ -51,6 +52,7 @@ interface WorkerContextValue {
   myAbsences: WorkerAbsence[];
   announcements: Announcement[];
   myDocuments: WorkerDocument[];
+  myBankAccounts: WorkerBankAccount[];
   paymentBatches: HrPaymentBatch[];
   myTcKimlikNo: string;
   myBankName: string;
@@ -84,6 +86,13 @@ interface WorkerContextValue {
   ) => Promise<void>;
   updateTcKimlik: (tc: string) => Promise<void>;
   updateBankInfo: (bankName: string, iban: string) => Promise<void>;
+  addBankAccount: (
+    bankName: string,
+    iban: string,
+    assignment?: string,
+  ) => Promise<WorkerBankAccount>;
+  setBankAccountAssignment: (accountId: string, assignment: string) => Promise<void>;
+  deleteBankAccount: (accountId: string) => Promise<void>;
   uploadMyDocument: (docType: DocType, file: File) => Promise<void>;
   deleteMyDocument: (docId: string) => Promise<void>;
   updateDefaultShareSensitive: (share: boolean) => Promise<void>;
@@ -167,6 +176,21 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
   const [remoteTcKimlikNo, setRemoteTcKimlikNo] = useState<string>(user?.tc_kimlik_no || '');
   const [remoteBankName, setRemoteBankName] = useState<string>(user?.bank_name || '');
   const [remoteIban, setRemoteIban] = useState<string>(user?.iban || '');
+  const [remoteBankAccounts, setRemoteBankAccounts] = useState<WorkerBankAccount[]>([]);
+  const [demoBankAccounts, setDemoBankAccounts] = useState<WorkerBankAccount[]>(() => {
+    if (isSupabaseConfigured || !user?.iban) return [];
+    return [
+      {
+        id: `ba-demo-${user.id}`,
+        worker_id: user.id,
+        bank_name: user.bank_name || 'Diğer',
+        iban: user.iban,
+        is_default: true,
+        assigned_hr_org_id: null,
+        created_at: user.created_at,
+      },
+    ];
+  });
   const [remoteDefaultShare, setRemoteDefaultShare] = useState<boolean>(
     user?.default_share_sensitive_with_hr ?? true,
   );
@@ -191,7 +215,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !supabase || !userId) return;
     const sb = supabase;
 
-    const [profileRes, memRes, stopsRes, docsRes, absRes, attRes] = await Promise.all([
+    const [profileRes, memRes, stopsRes, docsRes, absRes, attRes, bankAccountsRes] = await Promise.all([
       sb.from('profiles').select('*').eq('id', userId).single(),
       sb
         .from('hr_worker_memberships')
@@ -215,7 +239,16 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         .eq('worker_id', userId)
         .order('created_at', { ascending: false }),
       sb.from('attendance_records').select('*').eq('worker_id', userId),
+      sb
+        .from('worker_bank_accounts')
+        .select('id, worker_id, bank_name, iban, is_default, assigned_hr_org_id, created_at')
+        .eq('worker_id', userId)
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: false }),
     ]);
+
+    const bankRows = (bankAccountsRes.data || []) as WorkerBankAccount[];
+    setRemoteBankAccounts(bankRows);
 
     const profile = profileRes.data as Profile | null;
     if (profile) {
@@ -592,12 +625,19 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
   const myTcKimlikNo = isSupabaseConfigured
     ? remoteTcKimlikNo || activeMembership?.worker_tc_kimlik_no || ''
     : currentUserRecord?.tc_kimlik_no || activeMembership?.worker_tc_kimlik_no || '';
-  const myBankName = isSupabaseConfigured
-    ? remoteBankName || activeMembership?.worker_bank_name || ''
-    : currentUserRecord?.bank_name || activeMembership?.worker_bank_name || '';
-  const myIban = isSupabaseConfigured
-    ? remoteIban || activeMembership?.worker_iban || ''
-    : currentUserRecord?.iban || activeMembership?.worker_iban || '';
+  const myBankAccounts = isSupabaseConfigured ? remoteBankAccounts : demoBankAccounts;
+  const primaryBankAccount =
+    myBankAccounts.find((b) => b.is_default) || myBankAccounts[0] || null;
+  const myBankName =
+    primaryBankAccount?.bank_name ||
+    (isSupabaseConfigured
+      ? remoteBankName || activeMembership?.worker_bank_name || ''
+      : currentUserRecord?.bank_name || activeMembership?.worker_bank_name || '');
+  const myIban =
+    primaryBankAccount?.iban ||
+    (isSupabaseConfigured
+      ? remoteIban || activeMembership?.worker_iban || ''
+      : currentUserRecord?.iban || activeMembership?.worker_iban || '');
   const defaultShareSensitiveWithHr = isSupabaseConfigured
     ? remoteDefaultShare
     : currentUserRecord?.default_share_sensitive_with_hr ?? true;
@@ -1029,43 +1069,138 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
     }));
   }
 
-  async function updateBankInfo(bankName: string, iban: string) {
+  async function addBankAccount(
+    bankName: string,
+    iban: string,
+    assignment = 'default',
+  ): Promise<WorkerBankAccount> {
     const cleanBank = bankName.trim();
     const normIban = normalizeTrIban(iban);
+    if (!cleanBank) {
+      throw new Error('Lütfen banka adını seçin.');
+    }
     if (!isValidTrIban(normIban)) {
       throw new Error('Geçerli bir TR IBAN numarası girin (TR ile başlayan 26 karakter).');
     }
 
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ bank_name: cleanBank || null, iban: normIban || null })
-        .eq('id', workerId);
+      const { data, error } = await supabase.rpc('worker_add_bank_account', {
+        p_bank_name: cleanBank,
+        p_iban: normIban,
+        p_assignment: assignment,
+      });
       if (error) throw new Error(error.message);
-      setRemoteBankName(cleanBank);
-      setRemoteIban(normIban);
-      setDb((prev) => ({
-        ...prev,
-        memberships: prev.memberships.map((m) =>
-          m.worker_id === workerId
-            ? { ...m, worker_bank_name: cleanBank || null, worker_iban: normIban || null }
-            : m,
-        ),
-      }));
+      const created = data as WorkerBankAccount;
+      setRemoteBankAccounts((prev) => {
+        const next = prev.map((b) => ({
+          ...b,
+          is_default: created.is_default ? false : b.is_default,
+          assigned_hr_org_id:
+            created.assigned_hr_org_id && b.assigned_hr_org_id === created.assigned_hr_org_id
+              ? null
+              : b.assigned_hr_org_id,
+        }));
+        return [created, ...next];
+      });
+      if (created.is_default || !remoteIban) {
+        setRemoteBankName(created.bank_name);
+        setRemoteIban(created.iban);
+      }
+      return created;
+    }
+
+    if (demoBankAccounts.length >= 5) {
+      throw new Error('En fazla 5 banka hesabı (IBAN) ekleyebilirsiniz.');
+    }
+    if (demoBankAccounts.some((b) => b.iban === normIban)) {
+      throw new Error('Bu IBAN numarası hesabınızda zaten kayıtlı.');
+    }
+    const isDefault = assignment === 'default';
+    const hrOrgId = assignment.startsWith('hr:') ? assignment.slice(3) : null;
+    const created: WorkerBankAccount = {
+      id: `ba-demo-${Date.now()}`,
+      worker_id: workerId,
+      bank_name: cleanBank,
+      iban: normIban,
+      is_default: isDefault,
+      assigned_hr_org_id: hrOrgId,
+      created_at: new Date().toISOString(),
+    };
+    setDemoBankAccounts((prev) => [
+      created,
+      ...prev.map((b) => ({
+        ...b,
+        is_default: isDefault ? false : b.is_default,
+        assigned_hr_org_id: hrOrgId && b.assigned_hr_org_id === hrOrgId ? null : b.assigned_hr_org_id,
+      })),
+    ]);
+    return created;
+  }
+
+  async function setBankAccountAssignment(accountId: string, assignment: string) {
+    const isDefault = assignment === 'default';
+    const hrOrgId = assignment.startsWith('hr:') ? assignment.slice(3) : null;
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.rpc('worker_set_bank_account_assignment', {
+        p_account_id: accountId,
+        p_assignment: assignment,
+      });
+      if (error) throw new Error(error.message);
+      setRemoteBankAccounts((prev) =>
+        prev.map((b) => {
+          if (b.id === accountId) {
+            return { ...b, is_default: isDefault, assigned_hr_org_id: hrOrgId };
+          }
+          return {
+            ...b,
+            is_default: isDefault ? false : b.is_default,
+            assigned_hr_org_id: hrOrgId && b.assigned_hr_org_id === hrOrgId ? null : b.assigned_hr_org_id,
+          };
+        }),
+      );
       return;
     }
 
-    commitDemo((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === workerId ? { ...u, bank_name: cleanBank || null, iban: normIban || null } : u,
-      ),
-      memberships: prev.memberships.map((m) =>
-        m.worker_id === workerId
-          ? { ...m, worker_bank_name: cleanBank || null, worker_iban: normIban || null }
-          : m,
-      ),
-    }));
+    setDemoBankAccounts((prev) =>
+      prev.map((b) => {
+        if (b.id === accountId) {
+          return { ...b, is_default: isDefault, assigned_hr_org_id: hrOrgId };
+        }
+        return {
+          ...b,
+          is_default: isDefault ? false : b.is_default,
+          assigned_hr_org_id: hrOrgId && b.assigned_hr_org_id === hrOrgId ? null : b.assigned_hr_org_id,
+        };
+      }),
+    );
+  }
+
+  async function deleteBankAccount(accountId: string) {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.rpc('worker_delete_bank_account', {
+        p_account_id: accountId,
+      });
+      if (error) throw new Error(error.message);
+      setRemoteBankAccounts((prev) => {
+        const target = prev.find((b) => b.id === accountId);
+        const remaining = prev.filter((b) => b.id !== accountId);
+        if (target?.is_default && !remaining.some((b) => b.is_default)) {
+          const promoteIdx = remaining.findIndex((b) => !b.assigned_hr_org_id);
+          if (promoteIdx >= 0) {
+            remaining[promoteIdx] = { ...remaining[promoteIdx], is_default: true };
+          }
+        }
+        return remaining;
+      });
+      return;
+    }
+
+    setDemoBankAccounts((prev) => prev.filter((b) => b.id !== accountId));
+  }
+
+  async function updateBankInfo(bankName: string, iban: string) {
+    await addBankAccount(bankName, iban, 'default');
   }
 
   async function uploadMyDocument(docType: DocType, file: File) {
@@ -1209,6 +1344,7 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         myAbsences,
         announcements,
         myDocuments,
+        myBankAccounts,
         paymentBatches,
         myTcKimlikNo,
         myBankName,
@@ -1226,6 +1362,9 @@ export function WorkerProvider({ children }: { children: ReactNode }) {
         requestCustomStop,
         updateTcKimlik,
         updateBankInfo,
+        addBankAccount,
+        setBankAccountAssignment,
+        deleteBankAccount,
         uploadMyDocument,
         deleteMyDocument,
         updateDefaultShareSensitive,

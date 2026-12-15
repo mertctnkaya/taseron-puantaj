@@ -507,6 +507,7 @@ export function HrProvider({ children }: { children: ReactNode }) {
       templatesRes,
       shiftTemplatesRes,
       paymentBatchesRes,
+      bankAccountsRes,
     ] = await Promise.all([
       workspaceIds.length > 0
         ? sb
@@ -577,6 +578,12 @@ export function HrProvider({ children }: { children: ReactNode }) {
             .select('*')
             .in('workspace_id', workspaceIds)
             .order('period_start', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      workerIds.length > 0
+        ? sb
+            .from('worker_bank_accounts')
+            .select('id, worker_id, bank_name, iban, is_default, assigned_hr_org_id')
+            .in('worker_id', workerIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -714,6 +721,21 @@ export function HrProvider({ children }: { children: ReactNode }) {
       stops: Array.isArray(trip.stops) ? trip.stops : [],
     }));
 
+    type RawBankAccountRow = {
+      id: string;
+      worker_id: string;
+      bank_name: string;
+      iban: string;
+      is_default: boolean;
+      assigned_hr_org_id: string | null;
+    };
+    const bankAccountsByWorker = new Map<string, RawBankAccountRow[]>();
+    for (const acc of (bankAccountsRes.data || []) as RawBankAccountRow[]) {
+      const list = bankAccountsByWorker.get(acc.worker_id) || [];
+      list.push(acc);
+      bankAccountsByWorker.set(acc.worker_id, list);
+    }
+
     const memberships: HrWorkerMembership[] = rawMemberships.map((m) => {
       const ws = m.assigned_workspace_id ? linkById.get(m.assigned_workspace_id) : undefined;
       const fac = ws ? factoryById.get(ws.factory_id) : undefined;
@@ -721,6 +743,11 @@ export function HrProvider({ children }: { children: ReactNode }) {
       const shareTc = m.share_tc ?? sharesSensitive;
       const shareIban = m.share_iban ?? sharesSensitive;
       const shareDocuments = m.share_documents ?? sharesSensitive;
+      const workerAccounts = bankAccountsByWorker.get(m.worker_id) || [];
+      const resolvedAccount =
+        workerAccounts.find((a) => a.assigned_hr_org_id === m.hr_org_id) ||
+        workerAccounts.find((a) => a.is_default) ||
+        null;
       return {
         id: m.id,
         hr_org_id: m.hr_org_id,
@@ -730,8 +757,10 @@ export function HrProvider({ children }: { children: ReactNode }) {
         worker_phone: m.profiles?.phone ?? null,
         worker_email: m.profiles?.email ?? null,
         worker_tc_kimlik_no: shareTc ? (m.profiles?.tc_kimlik_no ?? null) : null,
-        worker_bank_name: shareIban ? (m.profiles?.bank_name ?? null) : null,
-        worker_iban: shareIban ? (m.profiles?.iban ?? null) : null,
+        worker_bank_name: shareIban
+          ? (resolvedAccount?.bank_name ?? m.profiles?.bank_name ?? null)
+          : null,
+        worker_iban: shareIban ? (resolvedAccount?.iban ?? m.profiles?.iban ?? null) : null,
         assigned_workspace_id: m.assigned_workspace_id,
         assigned_factory_name: fac?.name || null,
         is_currently_active: m.is_currently_active,

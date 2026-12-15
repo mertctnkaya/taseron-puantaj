@@ -195,7 +195,21 @@ export async function triggerPushEvent(
       body: payload,
     });
     if (error) {
-      return { ok: false, error: error.message };
+      let detail = '';
+      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }>; status?: number } })
+        .context;
+      if (ctx?.json) {
+        try {
+          const parsed = await ctx.json();
+          if (parsed?.error) detail = parsed.error;
+        } catch {
+          // ignore JSON parse errors
+        }
+      }
+      if (!detail && ctx?.status) {
+        detail = `${error.message} (HTTP ${ctx.status})`;
+      }
+      return { ok: false, error: detail || error.message };
     }
     const res = (data || {}) as { sent?: number; error?: string };
     if (res.error) {

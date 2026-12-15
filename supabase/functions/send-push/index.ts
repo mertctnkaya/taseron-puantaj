@@ -210,83 +210,90 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ sent: 0, failed: 0, totalTokens: 0 });
   }
 
-  const accessToken = await getGoogleAccessToken(serviceAccount);
-  const fcmEndpoint = `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`;
+  try {
+    const accessToken = await getGoogleAccessToken(serviceAccount);
+    const fcmEndpoint = `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`;
 
-  const title = target.title || 'Taşeron Puantaj';
-  const msgBody = target.body || '';
-  const targetUrl = target.url || '/';
-  const tag = target.tag || 'taseron-puantaj';
+    const title = target.title || 'Taşeron Puantaj';
+    const msgBody = target.body || '';
+    const targetUrl = target.url || '/';
+    const tag = target.tag || 'taseron-puantaj';
 
-  let sent = 0;
-  let failed = 0;
-  const invalidTokens: string[] = [];
+    let sent = 0;
+    let failed = 0;
+    const invalidTokens: string[] = [];
 
-  const CHUNK_SIZE = 20;
-  for (let i = 0; i < tokens.length; i += CHUNK_SIZE) {
-    const chunk = tokens.slice(i, i + CHUNK_SIZE);
-    await Promise.all(
-      chunk.map(async (fcmToken) => {
-        try {
-          const res = await fetch(fcmEndpoint, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              message: {
-                token: fcmToken,
-                notification: {
-                  title,
-                  body: msgBody,
-                },
-                data: {
-                  title,
-                  body: msgBody,
-                  url: targetUrl,
-                  tag,
-                },
-                webpush: {
-                  headers: {
-                    Urgency: 'high',
-                  },
-                  fcm_options: {
-                    link: targetUrl,
-                  },
-                },
+    const CHUNK_SIZE = 20;
+    for (let i = 0; i < tokens.length; i += CHUNK_SIZE) {
+      const chunk = tokens.slice(i, i + CHUNK_SIZE);
+      await Promise.all(
+        chunk.map(async (fcmToken) => {
+          try {
+            const res = await fetch(fcmEndpoint, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
               },
-            }),
-          });
+              body: JSON.stringify({
+                message: {
+                  token: fcmToken,
+                  notification: {
+                    title,
+                    body: msgBody,
+                  },
+                  data: {
+                    title,
+                    body: msgBody,
+                    url: targetUrl,
+                    tag,
+                  },
+                  webpush: {
+                    headers: {
+                      Urgency: 'high',
+                    },
+                    fcm_options: {
+                      link: targetUrl,
+                    },
+                  },
+                },
+              }),
+            });
 
-          if (res.ok) {
-            sent += 1;
-            return;
-          }
+            if (res.ok) {
+              sent += 1;
+              return;
+            }
 
-          failed += 1;
-          const errBody = await res.text().catch(() => '');
-          if (isPermanentInvalidTokenError(res.status, errBody)) {
-            invalidTokens.push(fcmToken);
+            failed += 1;
+            const errBody = await res.text().catch(() => '');
+            if (isPermanentInvalidTokenError(res.status, errBody)) {
+              invalidTokens.push(fcmToken);
+            }
+          } catch {
+            failed += 1;
           }
-        } catch {
-          failed += 1;
-        }
-      }),
+        }),
+      );
+    }
+
+    if (invalidTokens.length > 0) {
+      await supabaseAdmin
+        .from('device_tokens')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .in('fcm_token', invalidTokens);
+    }
+
+    return jsonResponse({
+      sent,
+      failed,
+      totalTokens: tokens.length,
+      deactivated: invalidTokens.length,
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Push gönderiminde sunucu hatası.' },
+      500,
     );
   }
-
-  if (invalidTokens.length > 0) {
-    await supabaseAdmin
-      .from('device_tokens')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .in('fcm_token', invalidTokens);
-  }
-
-  return jsonResponse({
-    sent,
-    failed,
-    totalTokens: tokens.length,
-    deactivated: invalidTokens.length,
-  });
 });
